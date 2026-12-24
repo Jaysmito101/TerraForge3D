@@ -21,13 +21,8 @@ void main()
 	float radialInfluence = 1.0f - smoothstep(0.0f, radius, distanceToCenter);
 	radialInfluence = pow(clamp(radialInfluence, 0.0f, 1.0f), max(u_Falloff, 0.0001f));
 
-	float angle = u_Turns * 6.28318530718f * radialInfluence;
-	float sine = sin(-angle);
-	float cosine = cos(-angle);
-	vec2 rotated = vec2(
-		centered.x * cosine - centered.y * sine,
-		centered.x * sine + centered.y * cosine);
-	vec2 sourceUv = u_Center + rotated;
+	float angle = u_Turns * TF3D_TWO_PI * radialInfluence;
+	vec2 sourceUv = u_Center + tf3d_rotation(-angle) * centered;
 	vec2 sourceCoordinate = sourceUv * float(u_Resolution) - vec2(0.5f);
 	writeOutput(coordinate, tf3dSampleFieldBilinear(sourceCoordinate));
 }
