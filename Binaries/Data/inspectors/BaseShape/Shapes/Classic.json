@@ -24,6 +24,22 @@
         {
           "Name": "NoiseSeed",
           "Default": 4
+        },
+        {
+          "Name": "NoiseLacunarity",
+          "Visible": false
+        },
+        {
+          "Name": "NoisePersistence",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },

@@ -18,6 +18,22 @@
         {
           "Name": "NoiseSeed",
           "Default": 0
+        },
+        {
+          "Name": "NoiseLacunarity",
+          "Visible": false
+        },
+        {
+          "Name": "NoisePersistence",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -31,7 +47,7 @@
         {
           "Name": "Strength",
           "Type": "Float",
-          "Default": 0.5,
+          "Default": 0.3,
           "Widget": "Drag",
           "Sensitivity": 0.01,
           "Constraints": [
@@ -93,7 +109,7 @@
         {
           "Name": "Distortion",
           "Type": "Float",
-          "Default": 0.2,
+          "Default": 0.35,
           "Widget": "Slider",
           "Constraints": [
             0,

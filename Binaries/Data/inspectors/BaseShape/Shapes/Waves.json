@@ -18,6 +18,22 @@
         {
           "Name": "NoiseSeed",
           "Default": 0
+        },
+        {
+          "Name": "NoiseLacunarity",
+          "Visible": false
+        },
+        {
+          "Name": "NoisePersistence",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -31,7 +47,7 @@
         {
           "Name": "Strength",
           "Type": "Float",
-          "Default": 0.7,
+          "Default": 0.3,
           "Widget": "Drag",
           "Sensitivity": 0.01,
           "Constraints": [
@@ -70,14 +86,14 @@
             0,
             0
           ],
-          "Description": "Controls the distance between repeating wave crests.",
-          "Tooltip": "Increase wavelength for broader, more widely spaced waves."
+          "Description": "Controls the distance between wave crests.",
+          "Tooltip": "Higher values make longer, more widely spaced waves."
         },
         {
           "Name": "WaveAmount",
           "Label": "Wave Amount",
           "Type": "Float",
-          "Default": 0.7,
+          "Default": 0.85,
           "Widget": "Slider",
           "Constraints": [
             0,
@@ -114,7 +130,7 @@
         {
           "Name": "Octaves",
           "Type": "Int",
-          "Default": 4,
+          "Default": 8,
           "Widget": "Slider",
           "Constraints": [
             1,

@@ -30,6 +30,14 @@
         {
           "Name": "NoiseLacunarity",
           "Default": 2
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -43,7 +51,7 @@
         {
           "Name": "Strength",
           "Type": "Float",
-          "Default": 0.8,
+          "Default": 0.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
           "Constraints": [
@@ -97,7 +105,7 @@
         {
           "Name": "Octaves",
           "Type": "Int",
-          "Default": 5,
+          "Default": 8,
           "Widget": "Slider",
           "Constraints": [
             1,

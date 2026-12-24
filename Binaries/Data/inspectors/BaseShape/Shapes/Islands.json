@@ -25,15 +25,22 @@
           "Constraints": [
             1,
             16
-          ]
+          ],
+          "Visible": false
         },
         {
           "Name": "NoiseLacunarity",
-          "Default": 2
+          "Default": 2,
+          "Visible": false
         },
         {
           "Name": "NoisePersistence",
-          "Default": 0.5
+          "Default": 0.5,
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -67,10 +74,11 @@
           "Default": 0,
           "Widget": "Dropdown",
           "Options": [
-            "Single"
+            "Single",
+            "Archipelago"
           ],
-          "Description": "Selects how the shape distributes its major terrain regions.",
-          "Tooltip": "Choose the coverage mode that matches the desired layout."
+          "Description": "Selects one central island or a scattered group of islands.",
+          "Tooltip": "Beach Coverage sets the size of the island, or how much of the tile an archipelago fills."
         },
         {
           "Name": "TerrainOctaves",
@@ -216,7 +224,7 @@
           "Name": "ForestHeight",
           "Label": "Forest Height",
           "Type": "Float",
-          "Default": 0.05,
+          "Default": 0.07,
           "Widget": "Drag",
           "Sensitivity": 0.001,
           "Constraints": [
@@ -248,7 +256,7 @@
           "Name": "MountainHeight",
           "Label": "Mountain Height",
           "Type": "Float",
-          "Default": 0.67,
+          "Default": 0.36,
           "Widget": "Drag",
           "Sensitivity": 0.001,
           "Constraints": [

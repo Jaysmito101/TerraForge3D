@@ -18,6 +18,22 @@
         {
           "Name": "NoiseSeed",
           "Default": 0
+        },
+        {
+          "Name": "NoiseLacunarity",
+          "Visible": false
+        },
+        {
+          "Name": "NoisePersistence",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -124,6 +140,20 @@
           "Sensitivity": 0.01,
           "Description": "Translates the sampling coordinates without changing the shape's scale.",
           "Tooltip": "Use the offset to move through the procedural field."
+        },
+        {
+          "Name": "Rotation",
+          "Type": "Float",
+          "Default": 0,
+          "Widget": "Slider",
+          "Constraints": [
+            -180,
+            180,
+            0,
+            0
+          ],
+          "Description": "Rotates the shape around the centre of the tile.",
+          "Tooltip": "Rotation in degrees."
         }
       ]
     }

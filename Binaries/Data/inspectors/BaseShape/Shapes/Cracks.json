@@ -37,6 +37,22 @@
             0.001,
             16
           ]
+        },
+        {
+          "Name": "NoiseLacunarity",
+          "Visible": false
+        },
+        {
+          "Name": "NoisePersistence",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -65,7 +81,7 @@
         {
           "Name": "Scale",
           "Type": "Float",
-          "Default": 1.4,
+          "Default": 2.2,
           "Widget": "Drag",
           "Sensitivity": 0.001,
           "Constraints": [
@@ -81,7 +97,7 @@
           "Name": "CrackWidth",
           "Label": "Crack Width",
           "Type": "Float",
-          "Default": 0.12,
+          "Default": 0.09,
           "Widget": "Slider",
           "Constraints": [
             0.005,
@@ -95,7 +111,7 @@
         {
           "Name": "RandomHeights",
           "Type": "Float",
-          "Default": 2.8,
+          "Default": 1.2,
           "Widget": "Drag",
           "Sensitivity": 0.001,
           "Constraints": [
@@ -123,14 +139,15 @@
           "Widget": "Checkbox",
           "Label": "Absolute Value",
           "Description": "Reflects negative values into the positive range.",
-          "Tooltip": "Enable to remove negative valleys from the generated result."
+          "Tooltip": "Enable to remove negative valleys from the generated result.",
+          "Visible": false
         },
         {
           "Name": "MinMaxHeight",
           "Type": "Vector2",
           "Default": [
-            0.1,
-            0.16
+            0.05,
+            0.13
           ],
           "Widget": "Drag",
           "Sensitivity": 0.01,

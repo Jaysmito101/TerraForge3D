@@ -18,6 +18,22 @@
         {
           "Name": "NoiseSeed",
           "Default": 0
+        },
+        {
+          "Name": "NoiseLacunarity",
+          "Visible": false
+        },
+        {
+          "Name": "NoisePersistence",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOctaves",
+          "Visible": false
+        },
+        {
+          "Name": "NoiseOffset",
+          "Visible": false
         }
       ]
     },
@@ -114,6 +130,21 @@
           ],
           "Description": "Controls the outer falloff value used by the Crater base shape.",
           "Tooltip": "Adjust outer falloff to change the generated terrain."
+        },
+        {
+          "Name": "CentralPeak",
+          "Label": "Central Peak",
+          "Type": "Float",
+          "Default": 0.3,
+          "Widget": "Slider",
+          "Constraints": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "Description": "Height of the peak in the middle of the crater, relative to its depth.",
+          "Tooltip": "Large impacts rebound into a central peak. Set it to zero for a plain bowl."
         }
       ]
     },
