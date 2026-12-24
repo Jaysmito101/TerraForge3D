@@ -14,17 +14,10 @@ uniform int u_Resolution;
 uniform vec2 u_HmapMinMax;
 
 
-uint PixelCoordToDataOffset(uint x, uint y)
-{
-	return y * u_Resolution + x;
-}
-
-
 void main(void)
 {
 	uvec2 offsetv2 = gl_GlobalInvocationID.xy;
 	vec2 uv = vec2(offsetv2) / float(u_Resolution);
-	uint offset = PixelCoordToDataOffset(offsetv2.x, offsetv2.y);
 	float value = imageLoad(DataSourceTexture, ivec2(offsetv2)).r;
 	value = (value - u_HmapMinMax.x) / (u_HmapMinMax.y - u_HmapMinMax.x);
 	offsetv2 = uvec2(uv * vec2(256));
