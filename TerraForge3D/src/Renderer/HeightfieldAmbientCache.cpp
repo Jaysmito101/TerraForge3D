@@ -1,5 +1,6 @@
 #include "Renderer/HeightfieldAmbientCache.h"
 
+#include "Base/GLUtils.h"
 #include "Data/ApplicationState.h"
 #include "Data/ResourceManager.h"
 #include "Generators/HeightfieldPyramid.h"
@@ -51,23 +52,9 @@ namespace tf3d::renderer
         ReleaseTextures();
         m_Resolution = resolution;
 
-        glGenTextures(1, &m_RendererID);
-        glBindTexture(GL_TEXTURE_2D, m_RendererID);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, m_Resolution, m_Resolution);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        glGenTextures(1, &m_WorkingRendererID);
-        glBindTexture(GL_TEXTURE_2D, m_WorkingRendererID);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, m_Resolution, m_Resolution);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        m_IsReady = false;
+        m_RendererID        = base::CreateTexture2D(GL_RGBA16F, m_Resolution, m_Resolution, GL_LINEAR);
+        m_WorkingRendererID = base::CreateTexture2D(GL_RGBA16F, m_Resolution, m_Resolution, GL_LINEAR);
+        m_IsReady           = false;
     }
 
     bool HeightfieldAmbientCache::Update(HeightfieldPyramid *heightPyramid, uint64_t terrainRevision,
