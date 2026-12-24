@@ -25,7 +25,6 @@ namespace tf3d::base
             diffuse->Bind(5);
             shader->SetUniform1i("_Diffuse", 5);
             model->Render();
-            framebuffer->End();
         }
 
         void RenderModels(std::vector<Model *> models, Camera *camera, FrameBuffer *framebuffer, GraphicsShader *shader, std::vector<Texture2D *> diffuse, glm::vec3 lightPosition, float *lightColor, float time)
@@ -53,8 +52,6 @@ namespace tf3d::base
                 shader->SetUniform1i("_Diffuse", 5);
                 models[i]->Render();
             }
-
-            framebuffer->End();
         }
 
     } // namespace Renderer
