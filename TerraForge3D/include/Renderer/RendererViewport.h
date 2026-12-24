@@ -58,6 +58,7 @@ namespace tf3d::renderer
 
         std::shared_ptr<FrameBuffer> &GetFrameBuffer();
         const std::shared_ptr<FrameBuffer> &GetFrameBuffer() const;
+        const std::shared_ptr<FrameBuffer> &GetDisplayBuffer() const;
 
         base::Camera &GetCamera();
         const base::Camera &GetCamera() const;
@@ -95,6 +96,7 @@ namespace tf3d::renderer
     private:
         struct SharedState {
             std::shared_ptr<FrameBuffer> frameBuffer;
+            std::shared_ptr<FrameBuffer> displayBuffer;
             std::array<float, 2> mousePosition{0.0f, 0.0f};
             int32_t width     = 0;
             int32_t height    = 0;

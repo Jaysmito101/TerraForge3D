@@ -5,9 +5,7 @@ namespace tf3d::renderer
 {
     RendererViewport::RendererViewport()
     {
-        m_Shared.width       = 1024;
-        m_Shared.height      = 1024;
-        m_Shared.frameBuffer = std::make_shared<FrameBuffer>(1024, 1024);
+        ResizeTo(1024, 1024);
     }
 
     RendererViewport::~RendererViewport()
@@ -124,10 +122,11 @@ namespace tf3d::renderer
         TF3D_PROFILE_SCOPE_DOMAIN("renderer/viewport/resize", PerformanceMonitor::Domain::Resource);
         TF3D_PROFILE_VALUE_DOMAIN("renderer/viewport/size", width, height, 0,
                                   PerformanceMonitor::Domain::Resource);
-        m_Shared.width       = static_cast<int32_t>(width);
-        m_Shared.height      = static_cast<int32_t>(height);
-        m_Shared.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-        m_Shared.frameBuffer = std::make_shared<FrameBuffer>(width, height);
+        m_Shared.width         = static_cast<int32_t>(width);
+        m_Shared.height        = static_cast<int32_t>(height);
+        m_Shared.aspectRatio   = static_cast<float>(width) / static_cast<float>(height);
+        m_Shared.frameBuffer   = std::make_shared<FrameBuffer>(width, height);
+        m_Shared.displayBuffer = std::make_shared<FrameBuffer>(width, height, GL_RGBA8, 0);
     }
 
     std::shared_ptr<FrameBuffer> &RendererViewport::GetFrameBuffer()
@@ -138,6 +137,11 @@ namespace tf3d::renderer
     const std::shared_ptr<FrameBuffer> &RendererViewport::GetFrameBuffer() const
     {
         return m_Shared.frameBuffer;
+    }
+
+    const std::shared_ptr<FrameBuffer> &RendererViewport::GetDisplayBuffer() const
+    {
+        return m_Shared.displayBuffer;
     }
 
     base::Camera &RendererViewport::GetCamera()
