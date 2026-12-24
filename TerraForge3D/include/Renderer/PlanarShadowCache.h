@@ -17,7 +17,8 @@ namespace tf3d::renderer
         ~PlanarShadowCache();
 
         bool Update(HeightfieldPyramid *heightPyramid, uint64_t terrainRevision,
-                    const glm::vec3 &sunDirection, const glm::vec2 &terrainMinimumXZ,
+                    const glm::vec3 &sunDirection, float sunAngularRadius,
+                    const glm::vec2 &terrainMinimumXZ,
                     float terrainWorldSize, float terrainHeightOffset, float terrainMaximumHeight,
                     float receiverHeight = 0.0f);
         void Bind(uint32_t textureSlot) const;
@@ -56,9 +57,11 @@ namespace tf3d::renderer
         glm::vec3 m_SunDirection     = glm::vec3(0.0f);
         glm::vec2 m_AtlasMinimumXZ   = glm::vec2(0.0f);
         glm::vec2 m_AtlasWorldSize   = glm::vec2(0.0f);
+        float m_SunAngularRadius     = 0.0f;
         float m_TerrainWorldSize     = 0.0f;
         float m_TerrainHeightOffset  = 0.0f;
         float m_TerrainMaximumHeight = 0.0f;
         float m_ReceiverHeight       = 0.0f;
+        int32_t m_SunSamples         = 0;
     };
 } // namespace tf3d::renderer
