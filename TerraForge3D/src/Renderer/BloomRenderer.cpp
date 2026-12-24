@@ -49,8 +49,7 @@ namespace tf3d::renderer
 
         m_Texture.Allocate(width, height, levels, GL_RGBA16F, GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, frameBuffer.GetColorTexture());
+        base::BindTexture(0, GL_TEXTURE_2D, frameBuffer.GetColorTexture());
         m_DownsampleShader->Bind();
         m_DownsampleShader->SetUniform1i("u_Source", 0);
         for (int32_t level = 0; level < levels; ++level) {
