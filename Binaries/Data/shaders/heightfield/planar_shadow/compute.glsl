@@ -2,7 +2,7 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-layout(binding = 0, r8) writeonly uniform image2D u_Output;
+layout(binding = 0, r16) uniform image2D u_Output;
 
 uniform sampler2D u_HeightPyramid;
 uniform int u_PyramidLevels;
@@ -16,8 +16,12 @@ uniform float u_TerrainHeightOffset;
 uniform float u_ReceiverHeight;
 uniform float u_ReceiverBias;
 uniform float u_MaxDistance;
+uniform float u_SunAngularRadius;
+uniform int u_SampleStart;
+uniform int u_SampleCount;
 
 #include "common/heightfield_ray_query.glsl"
+#include "common/sun_disc.glsl"
 
 void main()
 {
@@ -31,16 +35,23 @@ void main()
 	vec2 terrainUv = vec2(
 		(worldXZ.x - u_TerrainMinimumXZ.x) / u_TerrainWorldSize.x,
 		(terrainMaximumXZ.y - worldXZ.y) / u_TerrainWorldSize.y);
-	bool occluded = HeightfieldRayOccludedFromPlane(
-		u_HeightPyramid,
-		terrainUv,
-		u_ReceiverHeight + u_ReceiverBias,
-		u_LightDirection,
-		u_TerrainWorldSize,
-		u_TerrainHeightOffset,
-		u_ReceiverBias,
-		u_MaxDistance,
-		u_PyramidLevels);
+	float visibleSamples = 0.0;
+	for (int index = 0; index < u_SampleCount; ++index)
+	{
+		bool occluded = HeightfieldRayOccludedFromPlane(
+			u_HeightPyramid,
+			terrainUv,
+			u_ReceiverHeight + u_ReceiverBias,
+			TF3D_SampleSunDisc(u_LightDirection, u_SunAngularRadius, u_SampleStart + index, outputCoordinate),
+			u_TerrainWorldSize,
+			u_TerrainHeightOffset,
+			u_ReceiverBias,
+			u_MaxDistance,
+			u_PyramidLevels);
+		visibleSamples += occluded ? 0.0 : 1.0;
+	}
 
-	imageStore(u_Output, outputCoordinate, vec4(occluded ? 0.0 : 1.0));
+	float accumulated = u_SampleStart > 0 ? imageLoad(u_Output, outputCoordinate).r * float(u_SampleStart) : 0.0;
+	imageStore(u_Output, outputCoordinate,
+		vec4((accumulated + visibleSamples) / float(u_SampleStart + u_SampleCount)));
 }
