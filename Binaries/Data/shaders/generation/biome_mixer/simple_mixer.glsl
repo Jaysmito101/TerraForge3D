@@ -14,11 +14,6 @@ uniform float u_Strength;
 uniform bool u_UseBiomeMask;
 uniform sampler2D u_BiomeMask;
 
-uint PixelCoordToDataOffset(uint x, uint y)
-{
-	return y * u_Resolution + x;
-}
-
 void main(void)
 {
 	uvec2 offsetv2 = gl_GlobalInvocationID.xy;
