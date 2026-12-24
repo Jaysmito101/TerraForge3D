@@ -2,37 +2,51 @@
 #include "common/base_shape_helpers.glsl"
 #include "common/base_shape_terrain_helpers.glsl"
 
-vec2 tf3d_canyons_rotate(vec2 value, float angle)
+float channelDistance(vec2 p, vec2 stretch, float seed)
 {
-	float sine = sin(angle);
-	float cosine = cos(angle);
-	return mat2(cosine, -sine, sine, cosine) * value;
+	const float DELTA = 0.02f;
+	float centre = tf3d_shape_noise(p * stretch, seed);
+	vec2 gradient = vec2(
+		tf3d_shape_noise((p + vec2(DELTA, 0.0f)) * stretch, seed) - centre,
+		tf3d_shape_noise((p + vec2(0.0f, DELTA)) * stretch, seed) - centre) / DELTA;
+	return abs(centre) / sqrt(dot(gradient, gradient) + 0.02f);
+}
+
+float canyonWall(float distanceToChannel, float width, float layerShift)
+{
+	const float BENCHES = 3.0f;
+	float x = clamp((distanceToChannel / width - 0.22f) / 0.78f, 0.0f, 1.0f);
+	float layer = x * BENCHES + layerShift * x * (1.0f - x);
+	float bench = (floor(layer) + smoothstep(0.1f, 0.62f, fract(layer))) / BENCHES;
+	return mix(tf3d_shape_smootherstep(0.0f, 1.0f, x), clamp(bench, 0.0f, 1.0f), 0.62f);
 }
 
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
 	float scale = tf3d_shape_positive(u_Scale, 0.001f);
-	float rotation = 3.14159265f * clamp(u_Rotation, -360.0f, 360.0f) / 180.0f;
-	vec2 offset = clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
-	vec2 seedOffset = vec2(float(u_Seed) * 0.173f, float(u_Seed) * 0.317f);
-	vec2 p = tf3d_canyons_rotate((uv * 2.0f - vec2(1.0f)) * scale + offset + seedOffset, rotation);
+	float frequency = tf3d_shape_positive(u_NoiseFrequency, 0.0001f) / 0.54f;
+	vec2 p = tf3d_shape_domain(uv, scale, u_Rotation, u_Offset) * frequency;
+	float density = 2.0f * scale * frequency;
+	p = tf3d_shape_user_warp(p, tf3d_shape_seed(u_Seed, 0));
 
 	float waviness = clamp(u_Waviness, 0.0f, 1.0f);
-	vec2 warpDomain = p * 0.42f + seedOffset + vec2(17.0f, 3.0f);
-	vec2 warp = vec2(
-		tf3d_snoise2(warpDomain),
-		tf3d_snoise2(warpDomain + vec2(29.0f, -11.0f))) * waviness * 0.55f;
-	p += warp;
+	vec2 bent = p + waviness * (0.32f * tf3d_shape_noise_vec2(p * 1.1f, tf3d_shape_seed(u_Seed, 1))
+		+ 0.07f * tf3d_shape_noise_vec2(p * 3.7f, tf3d_shape_seed(u_Seed, 2)));
+	vec2 rough = bent + 0.022f * tf3d_shape_noise_vec2(p * 11.0f, tf3d_shape_seed(u_Seed, 3)) * tf3d_shape_octave_weight(density * 11.0f);
 
-	int octaves = clamp(u_Octaves, 1, 16);
-	float terrain = 0.5f + 0.5f * tf3d_terrain_fbm2(p, 0.72f, octaves, 2.0f, 0.5f);
-	float canyonSignal = tf3d_snoise2(vec2(p.x * 0.42f, p.y * 1.15f) + seedOffset);
-	float width = clamp(u_Width, 0.01f, 0.9f);
-	float canyonMask = 1.0f - tf3d_shape_smoothstep(0.0f, width, abs(canyonSignal));
-	float floorNoise = 0.5f + 0.5f * tf3d_terrain_fbm2(p + vec2(-19.0f, 27.0f), 1.8f, 4, 2.0f, 0.5f);
-	float canyonFloor = 0.08f + 0.22f * floorNoise;
-	float depth = clamp(u_Depth, 0.0f, 1.0f);
-	float height = mix(terrain, canyonFloor, canyonMask * depth);
+	float plateau = 0.66f + 0.24f * tf3d_shape_eroded_fbm(p * 0.8f, density * 0.8f, u_Octaves, 2.0f, 0.42f, 1.2f, tf3d_shape_seed(u_Seed, 4));
+	float floorHeight = 0.08f + 0.05f * tf3d_shape_fbm(p * 1.6f, density * 1.6f, 4, 2.0f, 0.45f, tf3d_shape_seed(u_Seed, 5));
+
+	float width = clamp(u_Width, 0.01f, 0.9f) * 0.75f;
+	float layerShift = 0.9f * tf3d_shape_noise(p * 1.7f, tf3d_shape_seed(u_Seed, 6));
+	float mainDistance = channelDistance(rough, vec2(0.38f, 0.85f), tf3d_shape_seed(u_Seed, 7));
+	float mainCut = 1.0f - canyonWall(mainDistance, width, layerShift);
+
+	float sideDistance = channelDistance(rough, vec2(1.25f, 0.8f), tf3d_shape_seed(u_Seed, 8));
+	float reach = 1.0f - tf3d_shape_smootherstep(width, width + 0.95f, mainDistance);
+	float sideCut = (1.0f - canyonWall(sideDistance, width * 0.5f, layerShift)) * 0.75f * reach;
+
+	float cut = tf3d_shape_smax(mainCut, sideCut, 0.12f) - 0.03f * (1.0f - abs(mainCut - sideCut));
+	float height = mix(plateau, floorHeight, clamp(cut, 0.0f, 1.0f) * clamp(u_Depth, 0.0f, 1.0f));
 	return clamp(height, 0.0f, 1.0f) * clamp(u_Strength, 0.0f, 4.0f);
 }
-
