@@ -44,6 +44,13 @@ namespace tf3d::inspector
         std::string pointCountUniform;
     };
 
+    struct InspectorPreset {
+        std::string name;
+        std::string label;
+        std::string description;
+        nlohmann::json values = nlohmann::json::object();
+    };
+
     class CustomInspector
     {
     public:
@@ -230,13 +237,6 @@ namespace tf3d::inspector
         bool RenderOctaves(const std::string &widgetLabel, const CustomInspectorWidget &widget);
 
     private:
-        struct Preset {
-            std::string name;
-            std::string label;
-            std::string description;
-            nlohmann::json values = nlohmann::json::object();
-        };
-
         struct ValueState {
             CustomInspectorDataStore dataStore;
             std::unordered_map<std::string, CustomInspectorValue> metadata;
@@ -269,7 +269,7 @@ namespace tf3d::inspector
         };
 
         struct PresetState {
-            std::vector<Preset> entries;
+            std::vector<InspectorPreset> entries;
             int32_t selectedIndex = 0;
         };
 
