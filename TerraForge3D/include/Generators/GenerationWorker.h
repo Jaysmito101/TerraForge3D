@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Base/SyncFence.h"
+
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -116,6 +118,7 @@ namespace tf3d::generators
         // m_Mutex protects request transitions and the completed request ID
         std::mutex m_Mutex;
         std::condition_variable m_Condition;
+        std::optional<base::SyncFence> m_RequestFence;
 
         RequestState m_Request;
     };

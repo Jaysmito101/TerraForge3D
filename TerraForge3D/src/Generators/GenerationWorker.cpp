@@ -63,6 +63,7 @@ namespace tf3d::generators
                 return {RequestStatus::Busy, 0};
             }
 
+            m_RequestFence.emplace();
             requestId               = NextUniqueId();
             m_Request.lastRequestId = requestId;
             m_Request.phase         = WorkerPhase::RequestQueued;
@@ -149,6 +150,16 @@ namespace tf3d::generators
 
     void GenerationWorker::ExecuteRequest(uint64_t requestId)
     {
+        std::optional<base::SyncFence> requestFence;
+        {
+            std::lock_guard lock(m_Mutex);
+            requestFence.swap(m_RequestFence);
+        }
+        if (requestFence) {
+            requestFence->ServerWait();
+        }
+        requestFence.reset();
+
         {
             TF3D_PROFILE_SCOPE_LAZY_DOMAIN(m_Config.profilePrefix + "/execute", PerformanceMonitor::Domain::Worker);
             try {
