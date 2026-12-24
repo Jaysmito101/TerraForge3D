@@ -1,8 +1,16 @@
+#include "common/hash.glsl"
+#include "common/math.glsl"
+
 const float TF3D_SHAPE_EPSILON = 0.00001;
 
 float tf3d_shape_positive(float value, float minimumValue)
 {
 	return max(abs(value), minimumValue);
+}
+
+vec2 tf3d_shape_rotate(vec2 value, float degrees)
+{
+	return tf3d_rotation(-radians(clamp(degrees, -36000.0, 36000.0))) * value;
 }
 
 float tf3d_shape_seed_offset(int seed)
@@ -11,8 +19,7 @@ float tf3d_shape_seed_offset(int seed)
 	if (abs(seed) <= LIMIT) {
 		return float(seed);
 	}
-	uint value = uint(seed) * 2654435769u;
-	return float((value ^ (value >> 15u)) % 65536u) / 128.0 + 0.37;
+	return float(tf3d_hash(uint(seed)) % 65536u) / 128.0 + 0.37;
 }
 
 float tf3d_shape_smoothstep(float edge0, float edge1, float value)
@@ -30,7 +37,7 @@ float tf3d_shape_smoothstep(float edge0, float edge1, float value)
 float tf3d_shape_smootherstep(float edge0, float edge1, float value)
 {
 	float t = clamp((value - edge0) / max(edge1 - edge0, TF3D_SHAPE_EPSILON), 0.0, 1.0);
-	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+	return tf3d_fade(t);
 }
 
 float tf3d_shape_smin_cubic(float a, float b, float blend)
