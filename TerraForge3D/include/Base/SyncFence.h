@@ -60,6 +60,12 @@ namespace tf3d::base
             return m_Handle != nullptr ? glClientWaitSync(m_Handle, flags, timeout) : GL_WAIT_FAILED;
         }
 
+        void ServerWait() const noexcept
+        {
+            if (m_Handle != nullptr)
+                glWaitSync(m_Handle, 0, GL_TIMEOUT_IGNORED);
+        }
+
         void Consume() && noexcept
         {
             if (m_Handle != nullptr) {
