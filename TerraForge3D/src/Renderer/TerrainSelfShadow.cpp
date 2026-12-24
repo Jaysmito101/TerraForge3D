@@ -1,5 +1,6 @@
 #include "Renderer/TerrainSelfShadow.h"
 
+#include "Base/GLUtils.h"
 #include "Data/ApplicationState.h"
 #include "Data/ResourceManager.h"
 #include "Generators/GeneratorData.h"
@@ -15,6 +16,7 @@ namespace tf3d::renderer
     {
         constexpr int32_t WorkgroupSize           = 8;
         constexpr int32_t MaximumShadowResolution = 2048;
+        constexpr int32_t TargetSunSamples        = 64;
     } // namespace
 
     TerrainSelfShadow::TerrainSelfShadow(ApplicationState *appState)
@@ -25,50 +27,9 @@ namespace tf3d::renderer
         }
     }
 
-    TerrainSelfShadow::~TerrainSelfShadow()
-    {
-        ReleaseTexture();
-    }
-
-    void TerrainSelfShadow::ReleaseTexture()
-    {
-        if (m_RendererID != 0) {
-            glDeleteTextures(1, &m_RendererID);
-            m_RendererID = 0;
-        }
-        m_Resolution = 0;
-        m_IsReady    = false;
-    }
-
-    void TerrainSelfShadow::EnsureTexture(int32_t resolution)
-    {
-        if (resolution <= 0)
-            return;
-        resolution = std::min(resolution, MaximumShadowResolution);
-        if (m_RendererID != 0 && m_Resolution == resolution)
-            return;
-
-        ReleaseTexture();
-        m_Resolution      = resolution;
-        int32_t mipLevels = 1;
-        for (int32_t mipSize = m_Resolution; mipSize > 1; mipSize >>= 1)
-            ++mipLevels;
-
-        glGenTextures(1, &m_RendererID);
-        glBindTexture(GL_TEXTURE_2D, m_RendererID);
-        glTexStorage2D(GL_TEXTURE_2D, mipLevels, GL_R8, m_Resolution, m_Resolution);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipLevels - 1);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        m_IsReady = false;
-    }
-
     bool TerrainSelfShadow::Update(GeneratorData *heightmap, HeightfieldPyramid *heightPyramid,
-                                   uint64_t terrainRevision, const glm::vec3 &sunDirection, float terrainWorldSize)
+                                   uint64_t terrainRevision, const glm::vec3 &sunDirection,
+                                   float sunAngularRadius, float terrainWorldSize)
     {
         TF3D_PROFILE_SCOPE_DOMAIN("renderer/cache/terrain-self-shadow/update", PerformanceMonitor::Domain::Renderer);
         if (heightmap == nullptr || heightPyramid == nullptr || !heightPyramid->IsReady() ||
@@ -81,67 +42,69 @@ namespace tf3d::renderer
             return false;
 
         const glm::vec3 normalizedSunDirection = sunDirection / directionLength;
-        const int32_t requestedResolution      = heightmap->GetResolution();
-        const int32_t outputResolution         = std::min(requestedResolution, MaximumShadowResolution);
+        const int32_t resolution               = std::min(heightmap->GetResolution(), MaximumShadowResolution);
         const bool requiresRebuild             = !m_IsReady ||
                                      m_TerrainRevision != terrainRevision ||
                                      glm::length(normalizedSunDirection - m_SunDirection) > 0.00001f ||
+                                     std::abs(m_SunAngularRadius - sunAngularRadius) > 0.00001f ||
                                      std::abs(m_TerrainWorldSize - terrainWorldSize) > 0.00001f ||
-                                     m_Resolution != outputResolution;
-        if (!requiresRebuild)
+                                     m_Texture.GetWidth() != resolution;
+        const int32_t targetSamples = sunAngularRadius > 0.0f ? TargetSunSamples : 1;
+        const int32_t sampleStart   = requiresRebuild ? 0 : m_SunSamples;
+        if (sampleStart >= targetSamples)
             return false;
 
-        EnsureTexture(requestedResolution);
+        const int32_t samplesPerUpdate = resolution > 1024 ? 2 : 4;
+        const int32_t sampleCount      = sampleStart == 0 ? 1 : std::min(samplesPerUpdate, targetSamples - sampleStart);
+
+        m_Texture.Allocate(resolution, resolution, base::GetMipLevelCount(resolution), GL_R16,
+                           GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
 
         heightmap->BindAsTexture(0);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, heightPyramid->GetRendererID());
+        base::BindTexture(1, GL_TEXTURE_2D, heightPyramid->GetRendererID());
 
         m_Shader->Bind();
         m_Shader->SetUniform1i("u_Heightmap", 0);
         m_Shader->SetUniform1i("u_HeightPyramid", 1);
         m_Shader->SetUniform1i("u_PyramidLevels", heightPyramid->GetMipLevels());
-        m_Shader->SetUniform1i("u_OutputResolution", m_Resolution);
+        m_Shader->SetUniform1i("u_OutputResolution", resolution);
         m_Shader->SetUniform3f("u_LightDirection", -normalizedSunDirection);
         m_Shader->SetUniform2f("u_TerrainWorldSize", terrainWorldSize, terrainWorldSize);
-        m_Shader->SetUniform1f("u_HeightBias", std::max(0.001f, terrainWorldSize / static_cast<float>(m_Resolution) * 1.5f));
+        m_Shader->SetUniform1f("u_SunAngularRadius", sunAngularRadius);
+        m_Shader->SetUniform1i("u_SampleStart", sampleStart);
+        m_Shader->SetUniform1i("u_SampleCount", sampleCount);
+        m_Shader->SetUniform1f("u_HeightBias", std::max(0.001f, terrainWorldSize / static_cast<float>(resolution) * 1.5f));
 
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/terrain-self-shadow/dispatch");
-            glBindImageTexture(0, m_RendererID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_R8);
-            glDispatchCompute((m_Resolution + WorkgroupSize - 1) / WorkgroupSize,
-                              (m_Resolution + WorkgroupSize - 1) / WorkgroupSize, 1);
-            TF3D_PROFILE_COUNTER_DOMAIN("gpu/dispatches", 1.0, PerformanceMonitor::Domain::Gpu);
-            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_UPDATE_BARRIER_BIT);
+            m_Texture.BindImage(0, GL_READ_WRITE, GL_R16);
+            base::DispatchOver(resolution, resolution, WorkgroupSize);
         }
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/terrain-self-shadow/mipmap");
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, m_RendererID);
+            m_Texture.Bind(0);
             glGenerateMipmap(GL_TEXTURE_2D);
             TF3D_PROFILE_COUNTER_DOMAIN("gpu/mipmap-generations", 1.0, PerformanceMonitor::Domain::Gpu);
             glMemoryBarrier(GL_TEXTURE_UPDATE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
         }
 
         m_Shader->Unbind();
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, 0);
+        base::BindTexture(1, GL_TEXTURE_2D, 0);
+        base::BindTexture(0, GL_TEXTURE_2D, 0);
 
         m_TerrainRevision  = terrainRevision;
         m_SunDirection     = normalizedSunDirection;
+        m_SunAngularRadius = sunAngularRadius;
         m_TerrainWorldSize = terrainWorldSize;
+        m_SunSamples       = sampleStart + sampleCount;
         m_IsReady          = true;
         return true;
     }
 
     void TerrainSelfShadow::Bind(uint32_t textureSlot) const
     {
-        if (!m_IsReady || m_RendererID == 0)
-            return;
-        glActiveTexture(GL_TEXTURE0 + textureSlot);
-        glBindTexture(GL_TEXTURE_2D, m_RendererID);
+        if (m_IsReady)
+            m_Texture.Bind(textureSlot);
     }
 
 } // namespace tf3d::renderer
