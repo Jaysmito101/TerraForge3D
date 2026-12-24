@@ -1,0 +1,28 @@
+{
+  "Name": "Grid",
+  "Label": "Solver grid",
+  "Description": "The erosion runs on its own grid. Only the height change is added to the terrain, so fine detail is kept except where the erosion smooths the ground.",
+  "Collapsible": true,
+  "DefaultOpen": false,
+  "Params": [
+    {
+      "Name": "Detail",
+      "Label": "Solver resolution",
+      "Type": "Int",
+      "Default": 0,
+      "Widget": "Dropdown",
+      "Options": ["Terrain resolution", "256", "512", "1024", "2048", "4096"],
+      "OptionValues": [0, 256, 512, 1024, 2048, 4096],
+      "Description": "Grid the erosion runs on. It follows the terrain resolution by default; pick a fixed size to cap the cost on large terrains. Doubling it costs at least four times as much and resolves narrower channels."
+    },
+    {
+      "Name": "Relief",
+      "Label": "Terrain relief",
+      "Type": "Float",
+      "Default": 1.8,
+      "Widget": "Slider",
+      "Constraints": [0.3, 4.0, 0.0, 0.0],
+      "Description": "Height of the terrain in metres on a 9.5 m wide model patch. Higher values make every slope steeper to the erosion model; the terrain keeps its own height range."
+    }
+  ]
+}
