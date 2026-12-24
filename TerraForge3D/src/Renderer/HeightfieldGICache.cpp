@@ -1,5 +1,6 @@
 #include "Renderer/HeightfieldGICache.h"
 
+#include "Base/GLUtils.h"
 #include "Data/ApplicationState.h"
 #include "Data/ResourceManager.h"
 #include "Generators/HeightfieldPyramid.h"
@@ -17,6 +18,7 @@ namespace tf3d::renderer
         constexpr int32_t MinimumResolution = 32;
         constexpr int32_t MaximumResolution = 256;
         constexpr int32_t MaximumSamples    = 256;
+        constexpr int32_t MinimumPublishedSamples = 8;
     } // namespace
 
     uint64_t HeightfieldGICache::WorkParameters::GetInputHash() const
@@ -41,6 +43,8 @@ namespace tf3d::renderer
         addFloat(skyLightIntensity);
         HashCombine64(hash, static_cast<uint64_t>(static_cast<int64_t>(skyRadianceRendererID)));
         HashCombine64(hash, static_cast<uint64_t>(static_cast<int64_t>(skyIrradianceRendererID)));
+        HashCombine64(hash, skyRevision);
+        addVector(terrainAlbedo);
         HashCombine64(hash, hasTerrainSelfShadow ? 1ull : 0ull);
         HashCombine64(hash, static_cast<uint64_t>(static_cast<int64_t>(terrainSelfShadowRendererID)));
         HashCombine64(hash, static_cast<uint64_t>(outputResolution));
@@ -94,24 +98,9 @@ namespace tf3d::renderer
         ReleaseTextures();
         m_Resolution = resolution;
 
-        glGenTextures(1, &m_AccumulationRendererID);
-        glBindTexture(GL_TEXTURE_2D, m_AccumulationRendererID);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, resolution, resolution);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        for (uint32_t *texture : {&m_RawRendererID, &m_RendererID, &m_WorkingRendererID}) {
-            glGenTextures(1, texture);
-            glBindTexture(GL_TEXTURE_2D, *texture);
-            glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, resolution, resolution);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        }
-        glBindTexture(GL_TEXTURE_2D, 0);
+        m_AccumulationRendererID = base::CreateTexture2D(GL_RGBA32F, resolution, resolution, GL_NEAREST);
+        for (uint32_t *texture : {&m_RawRendererID, &m_RendererID, &m_WorkingRendererID})
+            *texture = base::CreateTexture2D(GL_RGBA16F, resolution, resolution, GL_LINEAR);
         m_IsReady            = false;
         m_HasPublishedOutput = false;
     }
@@ -126,6 +115,7 @@ namespace tf3d::renderer
                                     const glm::vec3 &sunColor, float sunIntensity,
                                     bool hasSkyLight, float skyLightIntensity,
                                     int32_t skyRadianceRendererID, int32_t skyIrradianceRendererID,
+                                    uint64_t skyRevision, const glm::vec3 &terrainAlbedo,
                                     bool hasTerrainSelfShadow, int32_t terrainSelfShadowRendererID,
                                     int32_t resolution, int32_t targetSamples, int32_t samplesPerDispatch)
     {
@@ -153,6 +143,8 @@ namespace tf3d::renderer
         inputs.skyLightIntensity           = skyLightIntensity;
         inputs.skyRadianceRendererID       = skyRadianceRendererID;
         inputs.skyIrradianceRendererID     = skyIrradianceRendererID;
+        inputs.skyRevision                 = skyRevision;
+        inputs.terrainAlbedo               = terrainAlbedo;
         inputs.hasTerrainSelfShadow        = hasTerrainSelfShadow && terrainSelfShadowRendererID >= 0;
         inputs.terrainSelfShadowRendererID = terrainSelfShadowRendererID;
         inputs.outputResolution            = resolution;
@@ -164,8 +156,6 @@ namespace tf3d::renderer
             m_ResetPending       = true;
             m_AccumulatedSamples = 0;
             m_TargetSamples      = targetSamples;
-            m_IsReady            = false;
-            m_HasPublishedOutput = false;
         }
 
         {
@@ -254,6 +244,7 @@ namespace tf3d::renderer
         m_Shader->SetUniform3f("u_SunColor", work.sunColor);
         m_Shader->SetUniform1f("u_SunIntensity", work.sunIntensity);
         m_Shader->SetUniform1f("u_SkyLightIntensity", work.skyLightIntensity);
+        m_Shader->SetUniform3f("u_TerrainAlbedo", work.terrainAlbedo);
         m_Shader->SetUniform2f("u_TerrainWorldSize", work.terrainWorldSize, work.terrainWorldSize);
         m_Shader->SetUniform1i("u_PyramidLevels", work.heightPyramid->GetMipLevels());
         m_Shader->SetUniform1i("u_OutputResolution", work.outputResolution);
@@ -344,19 +335,20 @@ namespace tf3d::renderer
                                           PerformanceMonitor::Domain::Renderer);
             TF3D_PROFILE_FLOW_END_DOMAIN("renderer/cache/heightfield-gi/request", requestId,
                                          PerformanceMonitor::Domain::Generation);
-            m_IsReady            = false;
-            m_HasPublishedOutput = false;
+            m_IsReady            = m_Enabled && m_HasPublishedOutput;
             m_AccumulatedSamples = 0;
             m_ResetPending       = true;
             return;
         }
 
-        std::swap(m_RendererID, m_WorkingRendererID);
         m_AccumulatedSamples = completed.sampleStart + completed.samplesThisDispatch;
         m_TargetSamples      = completed.targetSamples;
         m_ResetPending       = false;
-        m_HasPublishedOutput = true;
-        m_IsReady            = true;
+        if (m_AccumulatedSamples >= std::min(MinimumPublishedSamples, m_TargetSamples)) {
+            std::swap(m_RendererID, m_WorkingRendererID);
+            m_HasPublishedOutput = true;
+        }
+        m_IsReady = m_HasPublishedOutput;
         TF3D_PROFILE_SCOPE_FLOW("renderer/cache/heightfield-gi/publish", PerformanceMonitor::Domain::Renderer, requestId);
         TF3D_PROFILE_FLOW_STEP_DOMAIN("renderer/cache/heightfield-gi/request", requestId, "published",
                                       PerformanceMonitor::Domain::Renderer);

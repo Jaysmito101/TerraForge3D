@@ -23,6 +23,7 @@ namespace tf3d::renderer
                     const glm::vec3 &sunColor, float sunIntensity,
                     bool hasSkyLight, float skyLightIntensity,
                     int32_t skyRadianceRendererID, int32_t skyIrradianceRendererID,
+                    uint64_t skyRevision, const glm::vec3 &terrainAlbedo,
                     bool hasTerrainSelfShadow, int32_t terrainSelfShadowRendererID,
                     int32_t resolution, int32_t targetSamples, int32_t samplesPerDispatch);
         void Bind(uint32_t textureSlot) const;
@@ -73,6 +74,8 @@ namespace tf3d::renderer
             float skyLightIntensity             = 0.0f;
             int32_t skyRadianceRendererID       = -1;
             int32_t skyIrradianceRendererID     = -1;
+            uint64_t skyRevision                = 0;
+            glm::vec3 terrainAlbedo             = glm::vec3(0.0f);
             bool hasTerrainSelfShadow           = false;
             int32_t terrainSelfShadowRendererID = -1;
             int32_t sampleStart                 = 0;
