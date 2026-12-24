@@ -7,14 +7,14 @@
       "Name": "BasePlaneShadowSoftness",
       "SerializedName": "Softness",
       "Type": "Float",
-      "Default": 4.0,
+      "Default": 1.5,
       "Widget": "Slider",
       "Constraints": [
         0.0,
         12.0
       ],
       "Label": "Base-Plane Shadow Softness",
-      "Description": "Softness radius of the terrain shadow on the base plane. Higher values produce a broader, softer shadow."
+      "Description": "Extra blur of the terrain shadow on the base plane, on top of the softness from the sun size."
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "Description": "Controls terrain ambient occlusion, base-plane shadows, and terrain global illumination.",
+  "Description": "Controls the terrain base material, relief accent, ambient occlusion, base-plane shadows, and global illumination.",
   "ShowResetButton": false,
   "Schema": {
     "properties": {
@@ -30,6 +30,12 @@
     }
   },
   "Sections": [
+    {
+      "$include": "./Material.json"
+    },
+    {
+      "$include": "./Cavity.json"
+    },
     {
       "$include": "./AmbientOcclusion.json"
     },

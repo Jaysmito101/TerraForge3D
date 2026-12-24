@@ -1,0 +1,53 @@
+{
+  "Name": "TerrainCavity",
+  "Label": "Creases and Ridges",
+  "Description": "Accents fine relief by darkening creases and lightening ridges.",
+  "Params": [
+    {
+      "Name": "CavityEnabled",
+      "SerializedName": "Enabled",
+      "Type": "Bool",
+      "Default": true,
+      "Widget": "Checkbox",
+      "Label": "Enable Relief Accent",
+      "Description": "Shade the surface by its local curvature so gullies and crests stand out."
+    },
+    {
+      "Name": "CreaseDarkening",
+      "Type": "Float",
+      "Default": 0.6,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        1.0
+      ],
+      "Label": "Crease Darkening",
+      "Description": "How much creases and gullies are darkened."
+    },
+    {
+      "Name": "RidgeBrightening",
+      "Type": "Float",
+      "Default": 0.4,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        1.0
+      ],
+      "Label": "Ridge Brightening",
+      "Description": "How much ridges and crests are lightened."
+    },
+    {
+      "Name": "CavityScale",
+      "SerializedName": "Scale",
+      "Type": "Float",
+      "Default": 1.0,
+      "Widget": "Slider",
+      "Constraints": [
+        0.5,
+        6.0
+      ],
+      "Label": "Relief Scale",
+      "Description": "Size of the relief that is accented. Low values pick out fine detail, and high values pick out larger landforms."
+    }
+  ]
+}

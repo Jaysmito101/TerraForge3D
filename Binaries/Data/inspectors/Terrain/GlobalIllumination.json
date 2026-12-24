@@ -7,7 +7,7 @@
       "Name": "TerrainGIEnabled",
       "SerializedName": "Enabled",
       "Type": "Bool",
-      "Default": false,
+      "Default": true,
       "Widget": "Checkbox",
       "Label": "Enable Terrain GI",
       "Description": "Enable progressive global illumination calculated over the terrain heightfield."
@@ -29,7 +29,7 @@
       "Name": "TerrainGITargetSamples",
       "SerializedName": "TargetSamples",
       "Type": "Int",
-      "Default": 32,
+      "Default": 64,
       "Widget": "Slider",
       "Constraints": [
         1,
