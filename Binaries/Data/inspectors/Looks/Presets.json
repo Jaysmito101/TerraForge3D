@@ -1,0 +1,372 @@
+[
+  {
+    "$include": "./Base.json",
+    "Name": "Studio",
+    "Label": "Studio",
+    "Description": "Pale clay on a navy floor with a low, soft-edged sun.",
+    "Values": {}
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Workshop",
+    "Label": "Workshop",
+    "Description": "Neutral clay on a dark plum floor with hard, deep shadows.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.55,
+        0.54,
+        0.52
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.1,
+        0.1,
+        0.13
+      ],
+      "Lights.Sun.Direction": [
+        2.26,
+        -1.2,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "Lights.Sun.Intensity": 3.0,
+      "Lights.Sun.AngularSize": 0.6,
+      "Sky.StudioColor": [
+        0.045,
+        0.034,
+        0.044
+      ],
+      "Sky.Haze.HazeDensity": 0.02,
+      "Image.Exposure": 1.0,
+      "Image.Contrast": 1.4,
+      "Image.Saturation": 0.7,
+      "Image.Vignette": 0.45,
+      "Image.Grain": 0.012,
+      "Image.Bloom.Intensity": 0.03
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Cinematic",
+    "Label": "Cinematic",
+    "Description": "Drifting low clouds, a warm sun, and deep blue shade with soft frame edges.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.5,
+        0.48,
+        0.45
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.05,
+        0.07,
+        0.12
+      ],
+      "Lights.Sun.Direction": [
+        2.26,
+        -1.35,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        0.88,
+        0.74
+      ],
+      "Lights.Sun.Intensity": 2.8,
+      "Lights.Sun.AngularSize": 2.0,
+      "Sky.StudioColor": [
+        0.006,
+        0.02,
+        0.052
+      ],
+      "Sky.Haze.HazeDensity": 0.3,
+      "Sky.Clouds.Enabled": true,
+      "Image.Exposure": 1.0,
+      "Image.Saturation": 1.05,
+      "Image.Vignette": 0.65,
+      "Image.EdgeBlur": 0.5,
+      "Image.Grain": 0.01,
+      "Image.Bloom.Intensity": 0.1
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Daylight",
+    "Label": "Daylight",
+    "Description": "Natural rock under an open sky with distance haze.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.42,
+        0.4,
+        0.37
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.42,
+        0.4,
+        0.37
+      ],
+      "Lights.Sun.Direction": [
+        2.26,
+        -1.8,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "Lights.Sun.Intensity": 2.0,
+      "Sky.Backdrop": 1,
+      "Image.Contrast": 1.2,
+      "Image.Vignette": 0.12
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "GoldenHour",
+    "Label": "Golden Hour",
+    "Description": "Low amber sun, long shadows, and warm haze under an open sky.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.46,
+        0.41,
+        0.35
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.3,
+        0.26,
+        0.22
+      ],
+      "Lights.Sun.Direction": [
+        2.26,
+        -0.62,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        0.68,
+        0.4
+      ],
+      "Lights.Sun.Intensity": 3.4,
+      "Lights.Sun.AngularSize": 2.0,
+      "Lights.SkyLightIntensity": 0.3,
+      "Sky.Backdrop": 1,
+      "Sky.PhysicalSky.Turbidity": 3.0,
+      "Sky.Haze.HazeDensity": 0.3,
+      "Image.Exposure": 1.15,
+      "Image.Vignette": 0.3,
+      "Image.Color.Temperature": 0.12,
+      "Image.Color.Vibrance": 0.25,
+      "Image.SplitToning.SplitStrength": 0.25,
+      "Image.Bloom.Intensity": 0.08
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "MistyMorning",
+    "Label": "Misty Morning",
+    "Description": "Pale early light with mist lying in the valleys.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.36,
+        0.37,
+        0.35
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.26,
+        0.28,
+        0.29
+      ],
+      "Lights.Sun.Direction": [
+        2.26,
+        -1.0,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "Lights.Sun.Intensity": 2.0,
+      "Lights.Sun.AngularSize": 3.0,
+      "Lights.SkyLightIntensity": 0.36,
+      "Sky.Backdrop": 1,
+      "Sky.PhysicalSky.Turbidity": 4.0,
+      "Sky.Haze.HazeDensity": 0.45,
+      "Sky.Haze.MistDensity": 0.5,
+      "Sky.Haze.MistHeight": 0.12,
+      "Image.Contrast": 1.15,
+      "Image.Saturation": 0.9,
+      "Image.Vignette": 0.2,
+      "Image.Tone.Shadows": 0.1,
+      "Image.Bloom.Intensity": 0.08
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Desert",
+    "Label": "Desert",
+    "Description": "Red sandstone in hard midday sun with dusty air.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.56,
+        0.3,
+        0.17
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.4,
+        0.2,
+        0.11
+      ],
+      "Terrain.TerrainMaterial.Roughness": 0.9,
+      "Terrain.TerrainMaterial.Specular": 0.3,
+      "Lights.Sun.Direction": [
+        2.26,
+        -2.0,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        0.94,
+        0.84
+      ],
+      "Lights.Sun.Intensity": 2.7,
+      "Lights.Sun.AngularSize": 0.8,
+      "Sky.Backdrop": 1,
+      "Sky.PhysicalSky.Turbidity": 3.5,
+      "Sky.Haze.HazeDensity": 0.25,
+      "Image.Exposure": 1.0,
+      "Image.Vignette": 0.15,
+      "Image.Color.Temperature": 0.06,
+      "Image.Color.Vibrance": 0.15
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Arctic",
+    "Label": "Arctic",
+    "Description": "Bright snow with blue shade and crisp, cold air.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.84,
+        0.87,
+        0.91
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.36,
+        0.46,
+        0.58
+      ],
+      "Terrain.TerrainMaterial.Roughness": 0.55,
+      "Terrain.TerrainMaterial.Specular": 0.5,
+      "Terrain.TerrainCavity.CreaseDarkening": 0.4,
+      "Lights.Sun.Direction": [
+        2.26,
+        -1.1,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "Lights.Sun.Intensity": 1.9,
+      "Lights.Sun.AngularSize": 0.8,
+      "Sky.Backdrop": 1,
+      "Sky.Haze.HazeDensity": 0.08,
+      "Image.Exposure": 0.85,
+      "Image.Vignette": 0.15,
+      "Image.Color.Temperature": -0.12,
+      "Image.Color.Vibrance": 0.2,
+      "Image.Bloom.Intensity": 0.06
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Moonlight",
+    "Label": "Moonlight",
+    "Description": "Cold moonlight on dark rock with deep shadows.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.34,
+        0.36,
+        0.4
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.05,
+        0.06,
+        0.09
+      ],
+      "Terrain.TerrainMaterial.Roughness": 0.6,
+      "Lights.Sun.Direction": [
+        2.26,
+        -1.5,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        0.55,
+        0.72,
+        1.0
+      ],
+      "Lights.Sun.Intensity": 1.1,
+      "Lights.Sun.AngularSize": 1.0,
+      "Lights.SkyLightIntensity": 0.08,
+      "Sky.StudioColor": [
+        0.003,
+        0.006,
+        0.016
+      ],
+      "Sky.Haze.HazeDensity": 0.05,
+      "Image.Exposure": 1.1,
+      "Image.Saturation": 0.8,
+      "Image.Vignette": 0.55,
+      "Image.Grain": 0.012,
+      "Image.Color.Temperature": -0.1,
+      "Image.Bloom.Intensity": 0.08
+    }
+  },
+  {
+    "$include": "./Base.json",
+    "Name": "Noir",
+    "Label": "Noir",
+    "Description": "High-contrast black and white with film grain.",
+    "Values": {
+      "Terrain.TerrainMaterial.BaseColor": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "Terrain.TerrainMaterial.SideColor": [
+        0.06,
+        0.06,
+        0.06
+      ],
+      "Lights.Sun.Direction": [
+        2.26,
+        -0.95,
+        -0.74
+      ],
+      "Lights.Sun.Color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "Lights.Sun.Intensity": 3.2,
+      "Lights.Sun.AngularSize": 0.8,
+      "Lights.SkyLightIntensity": 0.14,
+      "Sky.StudioColor": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "Sky.Haze.HazeDensity": 0.05,
+      "Image.Contrast": 1.55,
+      "Image.Saturation": 0.0,
+      "Image.Vignette": 0.6,
+      "Image.Grain": 0.03,
+      "Image.Bloom.Intensity": 0.06
+    }
+  }
+]
