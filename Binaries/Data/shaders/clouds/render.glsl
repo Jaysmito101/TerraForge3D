@@ -20,6 +20,7 @@ uniform float u_SkyLightIntensity;
 
 const int VIEW_STEPS = 64;
 const int SUN_STEPS = 6;
+const float TERRAIN_SHADOW_SOFTNESS = 0.012;
 
 float HenyeyGreenstein(float cosine, float g)
 {
@@ -38,6 +39,13 @@ float SunOpticalDepth(vec3 position)
 		stepLength *= 1.7;
 	}
 	return opticalDepth;
+}
+
+float TerrainSunlight(vec3 position)
+{
+	float shadowHeight = TF3D_CloudTerrain(position).g;
+	float softness = TERRAIN_SHADOW_SOFTNESS * u_CloudTerrainSize;
+	return smoothstep(shadowHeight - softness, shadowHeight + softness, position.y);
 }
 
 void main()
@@ -105,6 +113,7 @@ void main()
 			sunScatter += strength * phase * exp(-sunDepth * strength);
 			strength *= 0.5;
 		}
+		sunScatter *= TerrainSunlight(position);
 		float height = clamp((position.y - u_CloudBottom) / (u_CloudTop - u_CloudBottom), 0.0, 1.0);
 		vec3 source = u_SunIrradiance * sunScatter * 1.7 + mix(skyAround * 0.45, skyAbove, height);
 

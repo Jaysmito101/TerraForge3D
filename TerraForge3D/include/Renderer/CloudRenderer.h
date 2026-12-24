@@ -48,19 +48,24 @@ namespace tf3d::renderer
 
     private:
         bool EnsureNoise();
+        void UpdateTerrain(const glm::vec3 &toSun);
         void ApplyVolume(base::ShaderCore &shader, uint32_t textureSlot) const;
 
         ApplicationState *m_AppState = nullptr;
         std::optional<base::ComputeShader> m_NoiseShader;
+        std::optional<base::ComputeShader> m_TerrainShader;
         std::optional<base::ComputeShader> m_ShadowShader;
         std::optional<base::ComputeShader> m_RenderShader;
         std::optional<base::ComputeShader> m_CompositeShader;
         base::Texture3D m_NoiseTexture;
+        base::Texture2DStorage m_TerrainTexture;
         base::Texture2DStorage m_ShadowTexture;
         base::Texture2DStorage m_CloudTexture;
         base::Texture2DStorage m_DistanceTexture;
         CloudSettings m_Settings;
         glm::vec3 m_ToSun      = glm::vec3(0.0f, 1.0f, 0.0f);
+        float m_TerrainSize    = 1.0f;
+        uint64_t m_TerrainHash = 0;
         uint64_t m_ShadowHash  = 0;
         float m_ShadowHalfSize = 1.0f;
         bool m_ShadowReady     = false;

@@ -2,7 +2,7 @@
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
-layout(binding = 0, r16f) writeonly uniform image2D u_Output;
+layout(binding = 0, rgba16f) writeonly uniform image2D u_Output;
 
 uniform vec3 u_ToSun;
 uniform float u_HalfSize;
@@ -10,6 +10,7 @@ uniform float u_HalfSize;
 #include "common/cloud_volume.glsl"
 
 const int STEPS = 24;
+const int STEPS_PER_LEVEL = STEPS / 4;
 
 void main()
 {
@@ -21,8 +22,11 @@ void main()
 	vec3 origin = vec3(plane.x, u_CloudBottom, plane.y);
 	float rayLength = (u_CloudTop - u_CloudBottom) / u_ToSun.y;
 	float opticalDepth = 0.0;
-	for (int index = 0; index < STEPS; ++index)
+	vec4 depthAbove = vec4(0.0);
+	for (int index = STEPS - 1; index >= 0; --index)
+	{
 		opticalDepth += TF3D_CloudDensity(origin + u_ToSun * rayLength * (float(index) + 0.5) / float(STEPS), false);
-	opticalDepth *= rayLength / float(STEPS);
-	imageStore(u_Output, coordinate, vec4(exp(-opticalDepth * 0.35)));
+		if (index % STEPS_PER_LEVEL == 0) depthAbove[index / STEPS_PER_LEVEL] = opticalDepth;
+	}
+	imageStore(u_Output, coordinate, exp(-depthAbove * rayLength / float(STEPS) * 0.35));
 }
