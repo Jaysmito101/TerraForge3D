@@ -12,4 +12,6 @@ namespace tf3d::base
                              int32_t levels = 1, int32_t wrap = GL_CLAMP_TO_EDGE);
 
     uint32_t CreateFramebuffer(uint32_t colorTexture, uint32_t depthTexture = 0);
+
+    void DispatchOver(int32_t width, int32_t height, int32_t groupSize = 8, int32_t groupsZ = 1);
 } // namespace tf3d::base

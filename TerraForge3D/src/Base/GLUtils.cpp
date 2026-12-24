@@ -1,5 +1,7 @@
 #include "Base/GLUtils.h"
 
+#include "Profiler.h"
+
 namespace tf3d::base
 {
     int32_t GetMipLevelCount(int32_t size)
@@ -38,5 +40,12 @@ namespace tf3d::base
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return framebuffer;
+    }
+
+    void DispatchOver(int32_t width, int32_t height, int32_t groupSize, int32_t groupsZ)
+    {
+        glDispatchCompute((width + groupSize - 1) / groupSize, (height + groupSize - 1) / groupSize, groupsZ);
+        TF3D_PROFILE_COUNTER_DOMAIN("gpu/dispatches", 1.0, PerformanceMonitor::Domain::Gpu);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     }
 } // namespace tf3d::base
