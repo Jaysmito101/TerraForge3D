@@ -1,3 +1,9 @@
+#ifndef TF3D_NOISE_2D_GLSL
+#define TF3D_NOISE_2D_GLSL
+
+#include "common/hash.glsl"
+#include "common/math.glsl"
+
 #define TF3D_NOISE_BILLOW 0
 #define TF3D_NOISE_SIMPLEX 1
 #define TF3D_NOISE_PERLIN 2
@@ -10,26 +16,11 @@
 #define TF3D_NOISE_WORLEY 9
 #define TF3D_NOISE_COUNT 10
 
-const float TF3D_NOISE_PI2 = 6.28318530718;
-
-float tf3d_hash12(vec2 p, float seed)
-{
-	precise vec3 value = fract(vec3(p.xyx + seed) * 0.1031);
-	value += dot(value, value.yzx + 33.33);
-	precise float result = fract((value.x + value.y) * value.z);
-	return result;
-}
-
-vec2 tf3d_hash22(vec2 p, float seed)
-{
-	return vec2(
-		tf3d_hash12(p + vec2(17.0, 3.0), seed),
-		tf3d_hash12(p + vec2(5.0, 29.0), seed + 19.19));
-}
+const mat2 TF3D_OCTAVE_ROTATION = mat2(0.8, -0.6, 0.6, 0.8);
 
 vec2 tf3d_gradient2(vec2 cell, float seed)
 {
-	float angle = tf3d_hash12(cell + vec2(17.0, 41.0), seed + 7.13) * TF3D_NOISE_PI2;
+	float angle = tf3d_hash12(cell + vec2(17.0, 41.0), seed + 7.13) * TF3D_TWO_PI;
 	return vec2(cos(angle), sin(angle));
 }
 
@@ -58,7 +49,7 @@ float tf3d_value2(vec2 p, float seed)
 {
 	vec2 cell = floor(p);
 	vec2 local = fract(p);
-	vec2 smoothLocal = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+	vec2 smoothLocal = tf3d_fade(local);
 	float a = tf3d_hash12(cell, seed);
 	float b = tf3d_hash12(cell + vec2(1.0, 0.0), seed);
 	float c = tf3d_hash12(cell + vec2(0.0, 1.0), seed);
@@ -70,7 +61,7 @@ float tf3d_perlin2(vec2 p, float seed)
 {
 	vec2 cell = floor(p);
 	vec2 local = fract(p);
-	vec2 fade = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+	vec2 fade = tf3d_fade(local);
 	vec2 g00 = tf3d_gradient2(cell, seed);
 	vec2 g10 = tf3d_gradient2(cell + vec2(1.0, 0.0), seed);
 	vec2 g01 = tf3d_gradient2(cell + vec2(0.0, 1.0), seed);
@@ -150,9 +141,9 @@ float tf3d_gabor2(vec2 p, float jitter, float seed)
 			float radiusSquared = dot(delta, delta);
 			if (radiusSquared < supportRadius * supportRadius)
 			{
-				float kernel = exp(-TF3D_NOISE_PI2 * bandwidth * bandwidth * radiusSquared);
+				float kernel = exp(-TF3D_TWO_PI * bandwidth * bandwidth * radiusSquared);
 				float weight = tf3d_hash12(neighbour + vec2(47.0, 71.0), seed) * 2.0 - 1.0;
-				sum += weight * kernel * cos(TF3D_NOISE_PI2 * principalFrequency * dot(delta, direction));
+				sum += weight * kernel * cos(TF3D_TWO_PI * principalFrequency * dot(delta, direction));
 				energy += kernel * kernel;
 			}
 		}
@@ -165,7 +156,7 @@ float tf3d_phasor2(vec2 p, float jitter, float seed)
 	vec2 direction = tf3d_gradient2(vec2(19.0, 37.0), seed + 53.0);
 	float phaseModulation = 0.28 * tf3d_value2(p * 0.35 + vec2(7.0, 13.0), seed + 31.0);
 	float carrier = dot(p, direction) * 0.9 + phaseModulation;
-	return sin(TF3D_NOISE_PI2 * carrier);
+	return sin(TF3D_TWO_PI * carrier);
 }
 
 float tf3d_noise2(vec2 p, int algorithm, float jitter, float seed)
@@ -253,12 +244,11 @@ float tf3d_noise2_fbm(
 	float value = 0.0;
 	float amplitude = 1.0;
 	float amplitudeSum = 0.0;
-	const mat2 octaveRotation = mat2(0.8, -0.6, 0.6, 0.8);
 	for (int octave = 0; octave < octaveCount; ++octave)
 	{
 		value += tf3d_noise2(domain, algorithm, jitter, seed + float(octave) * 11.73) * amplitude;
 		amplitudeSum += amplitude;
-		domain = octaveRotation * domain * safeLacunarity + vec2(17.13, 9.71);
+		domain = TF3D_OCTAVE_ROTATION * domain * safeLacunarity + vec2(17.13, 9.71);
 		amplitude *= safePersistence;
 	}
 	return value / max(amplitudeSum, 0.0001);
@@ -273,3 +263,5 @@ float tf3d_fbm2(vec2 uv)
 	value += 0.0625 * tf3d_snoise2(uv);
 	return value;
 }
+
+#endif
