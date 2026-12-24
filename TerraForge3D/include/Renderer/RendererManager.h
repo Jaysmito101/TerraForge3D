@@ -12,14 +12,26 @@
 #include "Renderer/HeightfieldAmbientCache.h"
 #include "Renderer/HeightfieldGICache.h"
 #include "Renderer/PlanarShadowCache.h"
+#include "Renderer/PostProcessor.h"
 #include "Renderer/RendererLights.h"
 #include "Renderer/RendererSky.h"
+#include "Renderer/TerrainCavityCache.h"
 #include "Renderer/TerrainSelfShadow.h"
 
 TF3D_FWD_DEC_CLASS(ApplicationState, tf3d::data)
 
 namespace tf3d::renderer
 {
+
+    struct TerrainMaterial {
+        glm::vec3 albedo       = glm::vec3(0.4f);
+        glm::vec3 sideAlbedo   = glm::vec3(0.4f);
+        float roughness        = 0.8f;
+        float specular         = 0.5f;
+        bool cavityEnabled     = true;
+        float creaseDarkening  = 0.0f;
+        float ridgeBrightening = 0.0f;
+    };
 
     class RendererManager
     {
@@ -39,6 +51,23 @@ namespace tf3d::renderer
         bool IsWindowVisible() const;
         bool *IsWindowVisiblePtr();
 
+        TerrainMaterial GetTerrainMaterial() const;
+
+        inline const std::vector<inspector::InspectorPreset> &GetLooks() const
+        {
+            return m_Looks;
+        }
+        bool ApplyLook(const std::string &name);
+        const inspector::InspectorPreset *GetActiveLook() const;
+
+        inline PostProcessor *GetPostProcessor()
+        {
+            return m_PostProcessor.get();
+        }
+        inline TerrainCavityCache *GetTerrainCavityCache()
+        {
+            return m_TerrainCavityCache.get();
+        }
         inline RendererLights *GetRendererLights()
         {
             return m_RendererLights.get();
@@ -57,7 +86,7 @@ namespace tf3d::renderer
         }
         inline float GetPlanarShadowSoftness() const
         {
-            return m_TerrainInspector.Root().Scope("BasePlaneShadow").Get<float>("BasePlaneShadowSoftness", 4.0f);
+            return m_TerrainInspector.Root().Scope("BasePlaneShadow").Get<float>("BasePlaneShadowSoftness", 1.5f);
         }
         inline HeightfieldAmbientCache *GetHeightfieldAmbientCache()
         {
@@ -90,8 +119,12 @@ namespace tf3d::renderer
         }
 
     private:
+        void LoadLooks();
+        nlohmann::json GetLookSettings() const;
+        void ShowLooks();
         void UpdateTerrainSelfShadowCache();
         void UpdatePlanarShadowCache();
+        void UpdateTerrainCavityCache();
         void UpdateHeightfieldAmbientCache();
         void UpdateHeightfieldGICache();
         void UpdateTerrainPicking(RendererViewport *viewport);
@@ -109,8 +142,13 @@ namespace tf3d::renderer
         std::shared_ptr<PlanarShadowCache> m_PlanarShadowCache;
         std::shared_ptr<HeightfieldAmbientCache> m_HeightfieldAmbientCache;
         std::shared_ptr<HeightfieldGICache> m_HeightfieldGICache;
+        std::shared_ptr<TerrainCavityCache> m_TerrainCavityCache;
         std::shared_ptr<SeaRenderer> m_SeaRenderer;
+        std::shared_ptr<PostProcessor> m_PostProcessor;
         inspector::CustomInspector m_TerrainInspector;
+        std::vector<inspector::InspectorPreset> m_Looks;
+        const inspector::InspectorPreset *m_ShownLook = nullptr;
+        double m_NextLookMatchTime                    = 0.0;
     };
 
 } // namespace tf3d::renderer
