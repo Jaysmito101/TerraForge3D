@@ -75,11 +75,6 @@ float RangeMask(float value, float lowest, float highest)
 	return RangeMask(value, lowest, highest, 0.01 * abs(u_Range.y - u_Range.x));
 }
 
-float RangeMask(float value)
-{
-	return RangeMask(value, -kUnlimited, kUnlimited);
-}
-
 float ThresholdMask(float value)
 {
 	float threshold = clamp(u_Threshold, 0.0, 1.0);
