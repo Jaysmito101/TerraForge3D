@@ -26,8 +26,7 @@ float evaluateCurve(float inputValue)
 			float segmentWidth = rightPoint.x - leftPoint.x;
 			if (segmentWidth <= 0.000001f) return rightPoint.y;
 			float segmentPosition = clamp((inputValue - leftPoint.x) / segmentWidth, 0.0f, 1.0f);
-			float smootherPosition = segmentPosition * segmentPosition * segmentPosition
-				* (segmentPosition * (segmentPosition * 6.0f - 15.0f) + 10.0f);
+			float smootherPosition = tf3d_fade(segmentPosition);
 			float softness = clamp(u_Softness, 0.0f, 1.0f);
 			float softnessInfluence = clamp(softness * 1.5f, 0.0f, 1.0f);
 			segmentPosition = mix(segmentPosition, smootherPosition, softnessInfluence);

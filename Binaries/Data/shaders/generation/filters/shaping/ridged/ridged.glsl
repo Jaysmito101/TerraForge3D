@@ -15,14 +15,13 @@ uniform float u_DetailStrength;
 #define u_NoiseAlgorithm TF3D_NOISE_SIMPLEX
 #define u_NoiseWarp 0.0f
 #define u_NoiseJitter 0.0f
-#include "../../../../common/noise_2d.glsl"
+#include "common/noise_2d.glsl"
 
 float evaluateRidgedDetail(vec2 uv)
 {
 	int octaveCount = clamp(u_NoiseOctaves, 1, 8);
 	float frequency = clamp(abs(u_NoiseFrequency), 0.001f, max(float(u_Resolution) / 8.0f, 0.001f));
 	vec2 domain = (uv * 2.0f - 1.0f) * frequency;
-	const mat2 octaveRotation = mat2(0.8f, -0.6f, 0.6f, 0.8f);
 	float detail = 0.0f;
 	float amplitude = 1.0f;
 	float amplitudeSum = 0.0f;
@@ -48,7 +47,7 @@ float evaluateRidgedDetail(vec2 uv)
 		detail += ridgeSignal * amplitude * antiAliasWeight;
 		amplitudeSum += amplitude * antiAliasWeight;
 
-		domain = octaveRotation * domain * 2.0f + vec2(17.13f, 9.71f);
+		domain = TF3D_OCTAVE_ROTATION * domain * 2.0f + vec2(17.13f, 9.71f);
 		frequency *= 2.0f;
 		amplitude *= 0.5f;
 	}

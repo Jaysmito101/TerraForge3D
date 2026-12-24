@@ -31,9 +31,7 @@ void main()
 	terrainUv.y = 1.0f - terrainUv.y;
 	vec2 centered = terrainUv - vec2(0.5f) - u_MapPosition;
 	float mapScale = max(abs(u_MapScale), 0.0001f);
-	float angle = radians(u_MapRotation);
-	mat2 inverseRotation = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
-	vec2 mapUv = inverseRotation * centered / mapScale + vec2(0.5f);
+	vec2 mapUv = tf3d_rotation(radians(u_MapRotation)) * centered / mapScale + vec2(0.5f);
 
 	float edgeDistance = min(min(mapUv.x, 1.0f - mapUv.x), min(mapUv.y, 1.0f - mapUv.y));
 	float feather = clamp(u_EdgeFeather, 0.0f, 0.5f);

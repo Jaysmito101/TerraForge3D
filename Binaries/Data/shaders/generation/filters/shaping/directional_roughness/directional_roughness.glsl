@@ -9,7 +9,7 @@ layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 #define u_NoiseSeed 173
 #define u_NoiseWarp 0.0f
 #define u_NoiseJitter 0.0f
-#include "../../../../common/noise_2d.glsl"
+#include "common/noise_2d.glsl"
 
 uniform float u_DirectionAngle;
 uniform float u_Feather;
