@@ -2,9 +2,47 @@
 #include "Data/ApplicationState.h"
 #include "Generators/HeightfieldPyramid.h"
 #include "Profiler.h"
+#include "Utils/JsonIncludeResolver.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <filesystem>
 
 namespace tf3d::renderer
 {
+    namespace
+    {
+        nlohmann::json::json_pointer SettingPointer(std::string name)
+        {
+            std::replace(name.begin(), name.end(), '.', '/');
+            return nlohmann::json::json_pointer("/" + name);
+        }
+
+        nlohmann::json ExpandVector(const nlohmann::json &value)
+        {
+            constexpr std::array<const char *, 4> components = {"X", "Y", "Z", "W"};
+            if (!value.is_array() || value.size() > components.size())
+                return value;
+            nlohmann::json vector = nlohmann::json::object();
+            for (size_t index = 0; index < value.size(); ++index)
+                vector[components[index]] = value[index];
+            return vector;
+        }
+
+        bool HasSettings(const nlohmann::json &settings, const nlohmann::json &expected)
+        {
+            if (expected.is_object()) {
+                return std::all_of(expected.items().begin(), expected.items().end(), [&settings](const auto &item) {
+                    return settings.contains(item.key()) && HasSettings(settings[item.key()], item.value());
+                });
+            }
+            if (expected.is_number() && settings.is_number())
+                return std::abs(settings.get<double>() - expected.get<double>()) < 1e-4;
+            return settings == expected;
+        }
+    } // namespace
+
     RendererManager::RendererManager(ApplicationState *appState)
     {
         m_AppState = appState;
@@ -20,7 +58,119 @@ namespace tf3d::renderer
         m_PlanarShadowCache       = std::make_shared<PlanarShadowCache>(appState);
         m_HeightfieldAmbientCache = std::make_shared<HeightfieldAmbientCache>(appState);
         m_HeightfieldGICache      = std::make_shared<HeightfieldGICache>(appState);
+        m_TerrainCavityCache      = std::make_shared<TerrainCavityCache>(appState);
         m_SeaRenderer             = std::make_shared<SeaRenderer>(appState);
+        m_PostProcessor           = std::make_shared<PostProcessor>(appState);
+        LoadLooks();
+    }
+
+    void RendererManager::LoadLooks()
+    {
+        utils::JsonIncludeResolverOptions resolverOptions;
+        resolverOptions.rootDirectory  = std::filesystem::path(m_AppState->constants.dataDir) / "inspectors";
+        resolverOptions.pathMode       = utils::JsonIncludePathMode::RelativeToIncludingFile;
+        resolverOptions.restrictToRoot = true;
+
+        const auto path = resolverOptions.rootDirectory / "Looks" / "Presets.json";
+        std::string error;
+        const auto looks = utils::JsonIncludeResolver(resolverOptions).ResolveFile(path, &error);
+        if (!looks || !looks->is_array()) {
+            TF3D_LOG_ERROR("Could not read the renderer looks from '{}': {}", path.string(), error);
+            return;
+        }
+
+        const nlohmann::json settings = GetLookSettings();
+        for (const auto &entry : *looks) {
+            if (!entry.is_object() || !entry.contains("Name") || !entry["Name"].is_string() ||
+                !entry.contains("Values") || !entry["Values"].is_object()) {
+                TF3D_LOG_ERROR("Skipped a renderer look without a name or values in '{}'", path.string());
+                continue;
+            }
+            inspector::InspectorPreset look;
+            look.name        = entry["Name"].get<std::string>();
+            look.label       = entry.value("Label", look.name);
+            look.description = entry.value("Description", "");
+            for (const auto &[name, value] : entry["Values"].items()) {
+                const auto pointer = SettingPointer(name);
+                if (!settings.contains(pointer)) {
+                    TF3D_LOG_WARN("Renderer look '{}' ignores the unknown setting '{}'", look.name, name);
+                    continue;
+                }
+                look.values[pointer] = ExpandVector(value);
+            }
+            m_Looks.push_back(std::move(look));
+        }
+    }
+
+    nlohmann::json RendererManager::GetLookSettings() const
+    {
+        return {{"Terrain", SaveTerrainSettings()->ToJson()},
+                {"Lights", m_RendererLights->Save()->ToJson()},
+                {"Sky", m_RendererSky->Save()->ToJson()},
+                {"Image", m_PostProcessor->Save()->ToJson()}};
+    }
+
+    const inspector::InspectorPreset *RendererManager::GetActiveLook() const
+    {
+        const nlohmann::json settings = GetLookSettings();
+        const auto look               = std::find_if(m_Looks.begin(), m_Looks.end(), [&settings](const inspector::InspectorPreset &candidate) {
+            return !candidate.values.empty() && HasSettings(settings, candidate.values);
+        });
+        return look != m_Looks.end() ? &*look : nullptr;
+    }
+
+    bool RendererManager::ApplyLook(const std::string &name)
+    {
+        const auto look = std::find_if(m_Looks.begin(), m_Looks.end(),
+                                       [&name](const inspector::InspectorPreset &candidate) { return candidate.name == name; });
+        if (look == m_Looks.end())
+            return false;
+
+        const auto apply = [&look](const char *group, const exporters::SerializerNode &state, const auto &load) {
+            if (!look->values.contains(group))
+                return true;
+            state->Merge(*exporters::CreateSerializerNodeFromJson(look->values[group]));
+            if (load(state))
+                return true;
+            TF3D_LOG_ERROR("The '{}' settings of renderer look '{}' were rejected", group, look->name);
+            return false;
+        };
+        bool applied = apply("Terrain", SaveTerrainSettings(), [this](const auto &state) { return LoadTerrainSettings(state); });
+        applied &= apply("Lights", m_RendererLights->Save(), [this](const auto &state) { return m_RendererLights->Load(state); });
+        applied &= apply("Sky", m_RendererSky->Save(), [this](const auto &state) { return m_RendererSky->Load(state); });
+        applied &= apply("Image", m_PostProcessor->Save(), [this](const auto &state) { return m_PostProcessor->Load(state); });
+        return applied;
+    }
+
+    void RendererManager::ShowLooks()
+    {
+        if (m_Looks.empty())
+            return;
+
+        constexpr double matchInterval = 0.25;
+        if (ImGui::GetTime() >= m_NextLookMatchTime) {
+            m_ShownLook         = GetActiveLook();
+            m_NextLookMatchTime = ImGui::GetTime() + matchInterval;
+        }
+
+        const inspector::InspectorPreset *active = m_ShownLook;
+        if (ImGui::BeginCombo("Look", active != nullptr ? active->label.c_str() : "Custom")) {
+            for (const inspector::InspectorPreset &look : m_Looks) {
+                const bool selected = &look == active;
+                if (ImGui::Selectable((look.label + "##" + look.name).c_str(), selected)) {
+                    ApplyLook(look.name);
+                    m_NextLookMatchTime = 0.0;
+                }
+                inspector::RenderInspectorTooltip(look.label, look.description);
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        inspector::RenderInspectorTooltip("Look", active != nullptr
+                                                      ? active->description
+                                                      : "Choose a look for the terrain material, lights, sky, and image.");
+        ImGui::Separator();
     }
 
     RendererManager::~RendererManager()
@@ -40,8 +190,10 @@ namespace tf3d::renderer
     void RendererManager::Update()
     {
         TF3D_PROFILE_SCOPE_DOMAIN("renderer/lighting-caches", PerformanceMonitor::Domain::Renderer);
+        m_RendererSky->Update(*m_RendererLights);
         UpdateTerrainSelfShadowCache();
         UpdatePlanarShadowCache();
+        UpdateTerrainCavityCache();
         UpdateHeightfieldAmbientCache();
         UpdateHeightfieldGICache();
     }
@@ -59,6 +211,7 @@ namespace tf3d::renderer
             m_AppState->generationManager->GetHeightPyramid(),
             m_AppState->generationManager->GetTerrainRevision(),
             m_RendererLights->GetSunDirection(),
+            m_RendererLights->GetSunAngularRadius(),
             std::max(std::abs(m_AppState->mainMap.tileSize) * 2.0f, 0.0001f));
     }
 
@@ -81,11 +234,43 @@ namespace tf3d::renderer
             isPlane ? m_AppState->generationManager->GetHeightPyramid() : nullptr,
             m_AppState->generationManager->GetTerrainRevision(),
             m_RendererLights->GetSunDirection(),
+            m_RendererLights->GetSunAngularRadius(),
             glm::vec2(-terrainWorldSize * 0.5f),
             terrainWorldSize,
             terrainHeightOffset,
             fieldMaximum,
             0.0f);
+    }
+
+    TerrainMaterial RendererManager::GetTerrainMaterial() const
+    {
+        const auto surface = m_TerrainInspector.Root().Scope("TerrainMaterial");
+        const auto cavity  = m_TerrainInspector.Root().Scope("TerrainCavity");
+        TerrainMaterial material;
+        material.albedo           = surface.Get<glm::vec3>("BaseColor", material.albedo);
+        material.sideAlbedo       = surface.Get<glm::vec3>("SideColor", material.albedo);
+        material.roughness        = surface.Get<float>("Roughness", material.roughness);
+        material.specular         = surface.Get<float>("Specular", material.specular);
+        material.cavityEnabled    = cavity.Get<bool>("CavityEnabled", material.cavityEnabled);
+        material.creaseDarkening  = cavity.Get<float>("CreaseDarkening", material.creaseDarkening);
+        material.ridgeBrightening = cavity.Get<float>("RidgeBrightening", material.ridgeBrightening);
+        return material;
+    }
+
+    void RendererManager::UpdateTerrainCavityCache()
+    {
+        TF3D_PROFILE_SCOPE_DOMAIN("renderer/cache/terrain-cavity", PerformanceMonitor::Domain::Renderer);
+        const auto cavity = m_TerrainInspector.Root().Scope("TerrainCavity");
+        if (m_TerrainCavityCache == nullptr || m_AppState == nullptr ||
+            m_AppState->generationManager == nullptr || !cavity.Get<bool>("CavityEnabled", true)) {
+            return;
+        }
+
+        m_TerrainCavityCache->Update(
+            m_AppState->generationManager->GetHeightPyramid(),
+            m_AppState->generationManager->GetTerrainRevision(),
+            std::max(std::abs(m_AppState->mainMap.tileSize) * 2.0f, 0.0001f),
+            std::max(cavity.Get<float>("CavityScale", 1.0f), 0.01f));
     }
 
     void RendererManager::UpdateHeightfieldAmbientCache()
@@ -144,6 +329,8 @@ namespace tf3d::renderer
             m_RendererLights->GetSkyLightIntensity(),
             hasSkyLight ? m_RendererSky->GetSkyboxMap() : -1,
             hasSkyLight ? m_RendererSky->GetIrradianceMap() : -1,
+            m_RendererSky->GetRevision(),
+            GetTerrainMaterial().albedo,
             hasTerrainSelfShadow,
             hasTerrainSelfShadow ? static_cast<int32_t>(m_TerrainSelfShadow->GetRendererID()) : -1,
             terrainGIResolution,
@@ -161,16 +348,25 @@ namespace tf3d::renderer
             TF3D_PROFILE_SCOPE("renderer/setup");
             glBindFramebuffer(GL_FRAMEBUFFER, viewport->GetFrameBuffer()->GetRendererID());
             glViewport(0, 0, viewport->GetFrameBuffer()->GetWidth(), viewport->GetFrameBuffer()->GetHeight());
-            glEnable(GL_MULTISAMPLE);
             glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             viewport->GetCamera().UpdateCamera();
         }
 
+        const auto &fieldStatistics = m_AppState->generationManager->GetFieldStatisticsResult();
+        const bool isPlane          = m_AppState->mainModel != nullptr && m_AppState->mainModel->isGeneratedPlane;
+        const float terrainRelief   = fieldStatistics.valid ? fieldStatistics.maximum - fieldStatistics.minimum : 0.0f;
+        const float solidDepth      = isPlane ? std::max(m_AppState->mainModel->planeSolidDepth, 0.0001f) : 0.0f;
+        m_RendererSky->SetAtmosphereView(viewport->GetCamera().GetPosition(),
+                                         std::max(std::abs(m_AppState->mainMap.tileSize) * 2.0f, 0.0001f),
+                                         solidDepth, solidDepth + terrainRelief);
+
+        const bool displayReferred = viewport->GetMode() != RendererViewportMode::Object ||
+                                     GetObjectRenderer()->IsDataViewActive();
         {
             TF3D_PROFILE_SCOPE_DOMAIN("renderer/sky", PerformanceMonitor::Domain::Renderer);
             TF3D_PROFILE_GPU_SCOPE("renderer/sky/gpu");
-            m_RendererSky->Render(viewport);
+            m_RendererSky->Render(viewport, *m_PostProcessor, displayReferred);
         }
 
         {
@@ -182,11 +378,8 @@ namespace tf3d::renderer
                     TF3D_PROFILE_SCOPE_DOMAIN("renderer/scene/object", PerformanceMonitor::Domain::Renderer);
                     TF3D_PROFILE_GPU_SCOPE("renderer/scene/object/gpu");
                     m_ObjectRenderer->Render(viewport);
-                    if (m_SeaRenderer != nullptr && m_SeaRenderer->IsEnabled()) {
-                        viewport->GetFrameBuffer()->ResolveColor();
-                        viewport->GetFrameBuffer()->ResolveDepth();
+                    if (m_SeaRenderer != nullptr && m_SeaRenderer->IsEnabled())
                         m_SeaRenderer->Render(viewport);
-                    }
                 } break;
                 case RendererViewportMode::Wireframe: {
                     TF3D_PROFILE_SCOPE_DOMAIN("renderer/scene/wireframe", PerformanceMonitor::Domain::Renderer);
@@ -210,12 +403,10 @@ namespace tf3d::renderer
 
         UpdateTerrainPicking(viewport);
 
-        {
-            TF3D_PROFILE_SCOPE_DOMAIN("renderer/resolve", PerformanceMonitor::Domain::Renderer);
-            TF3D_PROFILE_GPU_SCOPE("renderer/resolve/gpu");
-            TF3D_PROFILE_COUNTER_DOMAIN("gpu/framebuffer-resolves", 1.0, PerformanceMonitor::Domain::Gpu);
-            viewport->GetFrameBuffer()->Resolve();
-        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        if (!displayReferred)
+            m_RendererSky->RenderClouds(viewport, *m_RendererLights);
+        m_PostProcessor->Render(viewport, displayReferred);
     }
 
     void RendererManager::UpdateTerrainPicking(RendererViewport *viewport)
@@ -270,6 +461,7 @@ namespace tf3d::renderer
         if (m_AppState != nullptr && m_AppState->windows.rendererSettings) {
             ImGui::Begin("Renderer Settings", &m_AppState->windows.rendererSettings);
             ImGui::PushID("Renderer Settings");
+            ShowLooks();
             if (ImGui::CollapsingHeader("Core Settings")) {
                 if (ImGui::BeginTabBar("Core Settings Type")) {
                     if (ImGui::BeginTabItem("Object")) {
@@ -325,6 +517,12 @@ namespace tf3d::renderer
                     if (ImGui::BeginTabItem("Sky")) {
                         ImGui::PushID("Sky");
                         m_RendererSky->ShowSettings();
+                        ImGui::PopID();
+                        ImGui::EndTabItem();
+                    }
+                    if (ImGui::BeginTabItem("Image")) {
+                        ImGui::PushID("Image");
+                        m_PostProcessor->ShowSettings();
                         ImGui::PopID();
                         ImGui::EndTabItem();
                     }
