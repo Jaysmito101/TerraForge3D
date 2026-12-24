@@ -265,7 +265,7 @@ namespace tf3d::inspector
                         TF3D_LOG_WARN("Skipping CustomInspector preset with reserved or empty Name '{}'", name);
                         continue;
                     }
-                    if (std::any_of(m_PresetState.entries.begin(), m_PresetState.entries.end(), [&](const Preset &preset) {
+                    if (std::any_of(m_PresetState.entries.begin(), m_PresetState.entries.end(), [&](const InspectorPreset &preset) {
                             return preset.name == name;
                         })) {
                         TF3D_LOG_WARN("Skipping duplicate CustomInspector preset '{}'", name);
@@ -276,7 +276,7 @@ namespace tf3d::inspector
                         continue;
                     }
 
-                    Preset preset;
+                    InspectorPreset preset;
                     preset.name        = name;
                     preset.label       = name;
                     preset.description = "Apply the " + name + " inspector preset.";
