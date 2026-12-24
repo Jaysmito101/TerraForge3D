@@ -1,0 +1,52 @@
+{
+  "Name": "Haze",
+  "Label": "Haze and Mist",
+  "Description": "Air between the camera and the terrain. The color comes from the sky.",
+  "Params": [
+    {
+      "Name": "HazeEnabled",
+      "SerializedName": "Enabled",
+      "Type": "Bool",
+      "Default": true,
+      "Widget": "Checkbox",
+      "Label": "Enable Haze and Mist",
+      "Description": "Fade distant ground into the sky."
+    },
+    {
+      "Name": "HazeDensity",
+      "Type": "Float",
+      "Default": 0.1,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        2.0
+      ],
+      "Label": "Haze Density",
+      "Description": "Haze over one terrain width. It starts at the near side of the terrain, so zooming out does not wash out the view."
+    },
+    {
+      "Name": "MistDensity",
+      "Type": "Float",
+      "Default": 0.0,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        8.0
+      ],
+      "Label": "Mist Density",
+      "Description": "Extra mist that settles in low ground."
+    },
+    {
+      "Name": "MistHeight",
+      "Type": "Float",
+      "Default": 0.05,
+      "Widget": "Slider",
+      "Constraints": [
+        0.005,
+        0.5
+      ],
+      "Label": "Mist Height",
+      "Description": "Height over which the mist thins out, as a fraction of the terrain width."
+    }
+  ]
+}

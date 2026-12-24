@@ -1,0 +1,19 @@
+{
+  "Name": "PhysicalSky",
+  "Label": "Physical Sky",
+  "Description": "Air quality of the simulated sky, used when Sky Type is Physical sky. Move the sun in the Lights tab.",
+  "Params": [
+    {
+      "Name": "Turbidity",
+      "Type": "Float",
+      "Default": 1.5,
+      "Widget": "Slider",
+      "Constraints": [
+        0.2,
+        10.0
+      ],
+      "Label": "Turbidity",
+      "Description": "Amount of dust and moisture in the air. High values whiten the horizon and widen the glow around the sun."
+    }
+  ]
+}

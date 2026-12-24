@@ -1,0 +1,142 @@
+{
+  "Name": "Clouds",
+  "Label": "Clouds",
+  "Description": "Volumetric clouds around the terrain, lit by the sun and sky.",
+  "Params": [
+    {
+      "Name": "CloudsEnabled",
+      "SerializedName": "Enabled",
+      "Type": "Bool",
+      "Default": false,
+      "Widget": "Checkbox",
+      "Label": "Enable Clouds",
+      "Description": "Add a cloud layer that shades the terrain."
+    },
+    {
+      "Name": "CloudsVisible",
+      "SerializedName": "Visible",
+      "Type": "Bool",
+      "Default": true,
+      "Widget": "Checkbox",
+      "Label": "Show Clouds",
+      "Description": "Draw the clouds. Turn this off to keep only their shadows."
+    },
+    {
+      "Name": "CloudCoverage",
+      "SerializedName": "Coverage",
+      "Type": "Float",
+      "Default": 0.5,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        1.0
+      ],
+      "Label": "Coverage",
+      "Description": "Share of the layer that is filled with clouds."
+    },
+    {
+      "Name": "CloudDensity",
+      "SerializedName": "Density",
+      "Type": "Float",
+      "Default": 1.0,
+      "Widget": "Slider",
+      "Constraints": [
+        0.05,
+        4.0
+      ],
+      "Label": "Density",
+      "Description": "Thickness of the cloud material. Low values look like thin mist."
+    },
+    {
+      "Name": "CloudSize",
+      "SerializedName": "Size",
+      "Type": "Float",
+      "Default": 0.3,
+      "Widget": "Slider",
+      "Constraints": [
+        0.05,
+        1.5
+      ],
+      "Label": "Cloud Size",
+      "Description": "Size of a cloud relative to the terrain width."
+    },
+    {
+      "Name": "CloudAltitude",
+      "SerializedName": "Altitude",
+      "Type": "Float",
+      "Default": 0.7,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        3.0
+      ],
+      "Label": "Altitude",
+      "Description": "Height of the cloud base. Zero is the lowest ground and one is the highest peak."
+    },
+    {
+      "Name": "CloudThickness",
+      "SerializedName": "Thickness",
+      "Type": "Float",
+      "Default": 0.16,
+      "Widget": "Slider",
+      "Constraints": [
+        0.01,
+        0.6
+      ],
+      "Label": "Layer Thickness",
+      "Description": "Height of the cloud layer relative to the terrain width."
+    },
+    {
+      "Name": "CloudExtent",
+      "SerializedName": "Extent",
+      "Type": "Float",
+      "Default": 0.6,
+      "Widget": "Slider",
+      "Constraints": [
+        0.3,
+        4.0
+      ],
+      "Label": "Extent",
+      "Description": "Distance from the center at which the clouds have faded out, in terrain widths. The terrain itself ends at 0.5."
+    },
+    {
+      "Name": "CloudShadowStrength",
+      "SerializedName": "ShadowStrength",
+      "Type": "Float",
+      "Default": 0.8,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        1.0
+      ],
+      "Label": "Shadow Strength",
+      "Description": "How strongly the clouds block sunlight on the ground."
+    },
+    {
+      "Name": "CloudSpeed",
+      "SerializedName": "Speed",
+      "Type": "Float",
+      "Default": 0.004,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        0.1
+      ],
+      "Label": "Drift Speed",
+      "Description": "Terrain widths that the clouds move per second. Zero holds them still."
+    },
+    {
+      "Name": "CloudSeed",
+      "SerializedName": "Seed",
+      "Type": "Int",
+      "Default": 3,
+      "Widget": "Slider",
+      "Constraints": [
+        0,
+        100
+      ],
+      "Label": "Seed",
+      "Description": "Chooses a different cloud arrangement."
+    }
+  ]
+}

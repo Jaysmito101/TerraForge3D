@@ -1,8 +1,12 @@
 {
-  "Description": "Controls the sky display and the generated environment lighting maps.",
+  "Description": "Controls the backdrop, sky, haze, clouds, and the generated environment lighting maps.",
   "ShowResetButton": false,
   "WidgetOrder": [
+    "Backdrop",
+    "StudioColor",
+    "SkyMode",
     "RenderSky",
+    "BackgroundBrightness",
     "LoadSkyMap",
     "ReloadShaders",
     "SkyboxSize",
@@ -24,6 +28,17 @@
   "Params": [
     {
       "$include": "./General.json"
+    }
+  ],
+  "Sections": [
+    {
+      "$include": "./PhysicalSky.json"
+    },
+    {
+      "$include": "./Haze.json"
+    },
+    {
+      "$include": "./Clouds.json"
     }
   ],
   "Buttons": [
