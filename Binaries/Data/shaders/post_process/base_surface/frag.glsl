@@ -18,8 +18,22 @@ uniform float u_SkyLightIntensity;
 uniform vec3 u_SunDirection;
 uniform vec3 u_SunColor;
 uniform float u_SunIntensity;
+uniform float u_BlockHalfExtent;
+uniform float u_BlockHeight;
+uniform bool u_DisplayReferred;
 
-const float INV_PI = 0.3183098861837907;
+#include "common/math.glsl"
+#include "common/atmosphere.glsl"
+#include "common/tonemapping.glsl"
+
+float SampleContactVisibility(vec2 worldXZ)
+{
+	vec2 outside = max(abs(worldXZ) - vec2(u_BlockHalfExtent), vec2(0.0));
+	float wallDistance = length(outside);
+	float occlusion = 0.5 * (1.0 - wallDistance / sqrt(wallDistance * wallDistance + u_BlockHeight * u_BlockHeight));
+	float cornerFade = 1.0 - 0.5 * min(outside.x, outside.y) / max(max(outside.x, outside.y), 0.0001);
+	return 1.0 - occlusion * cornerFade;
+}
 
 float SampleTerrainPlanarShadowAtUv(vec2 shadowUv)
 {
@@ -57,14 +71,12 @@ float SampleTerrainPlanarShadow(vec3 worldPosition)
 
 void main()
 {
-	vec2 ndc = (gl_FragCoord.xy / u_ViewportResolution) * 2.0 - 1.0;
-	vec4 nearPoint = u_InverseProjectionView * vec4(ndc, -1.0, 1.0);
-	vec4 farPoint = u_InverseProjectionView * vec4(ndc, 1.0, 1.0);
-	nearPoint /= nearPoint.w;
-	farPoint /= farPoint.w;
+	vec2 screenUv = gl_FragCoord.xy / u_ViewportResolution;
+	vec3 nearPoint = tf3d_unproject(u_InverseProjectionView, screenUv, 0.0);
+	vec3 farPoint = tf3d_unproject(u_InverseProjectionView, screenUv, 1.0);
 
 	vec3 rayOrigin = u_CameraPosition;
-	vec3 rayDirection = normalize(farPoint.xyz - nearPoint.xyz);
+	vec3 rayDirection = normalize(farPoint - nearPoint);
 	if (abs(rayDirection.y) < 0.000001) discard;
 
 	float distanceToSurface = -rayOrigin.y / rayDirection.y;
@@ -79,9 +91,15 @@ void main()
 	float terrainVisibility = SampleTerrainPlanarShadow(surfacePosition);
 	vec3 lightDirection = normalize(-u_SunDirection);
 	float nDotL = max(lightDirection.y, 0.0);
-	vec3 directLighting = u_SunColor * u_SunIntensity * nDotL * terrainVisibility;
-	vec3 skyLighting = u_EnableSkyLight
+	vec3 openSun = u_SunColor * u_SunIntensity * nDotL;
+	vec3 openSky = u_EnableSkyLight
 		? textureLod(u_IrradianceMap, vec3(0.0, 1.0, 0.0), 0.0).rgb * u_SkyLightIntensity
 		: vec3(0.0);
-	FragColor = vec4(u_Color * (directLighting + skyLighting) * INV_PI, 1.0);
+	vec3 lighting = openSun * terrainVisibility * TF3D_CloudShadow(surfacePosition) +
+		openSky * SampleContactVisibility(surfacePosition.xz);
+	vec3 color = u_StudioBackdrop
+		? u_StudioColor * lighting / max(openSun + openSky, vec3(1e-5))
+		: u_Color * lighting * TF3D_INV_PI;
+	color = TF3D_ApplyAtmosphere(color, u_CameraPosition, surfacePosition);
+	FragColor = vec4(u_DisplayReferred ? TF3D_SceneToDisplay(color) : color, 1.0);
 }
