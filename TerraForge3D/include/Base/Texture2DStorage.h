@@ -1,7 +1,7 @@
 #pragma once
 
-#include <glad/gl.h>
 #include <cstdint>
+#include <glad/gl.h>
 
 namespace tf3d::base
 {
@@ -35,6 +35,11 @@ namespace tf3d::base
         inline int32_t GetHeight() const
         {
             return m_Height;
+        }
+
+        inline int32_t GetMipLevels() const
+        {
+            return m_MipLevels;
         }
 
         inline bool IsValid() const

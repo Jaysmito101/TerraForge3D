@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Base/Texture2DStorage.h"
+
 #include <glad/gl.h>
 
 #include <cstdint>
@@ -22,11 +24,11 @@ namespace tf3d::base
 
         inline uint32_t GetColorTexture() const
         {
-            return colorTexture;
+            return colorTexture.GetRendererID();
         }
         inline uint32_t GetDepthTexture() const
         {
-            return depthTexture;
+            return depthTexture.GetRendererID();
         }
         inline uint32_t GetRendererID() const
         {
@@ -42,9 +44,9 @@ namespace tf3d::base
         }
 
     private:
-        uint32_t colorTexture = 0;
-        uint32_t depthTexture = 0;
-        uint32_t fbo          = 0;
+        Texture2DStorage colorTexture;
+        Texture2DStorage depthTexture;
+        uint32_t fbo = 0;
         int width, height;
     };
 
