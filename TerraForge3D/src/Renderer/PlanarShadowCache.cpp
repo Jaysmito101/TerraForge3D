@@ -16,7 +16,7 @@ namespace tf3d::renderer
         constexpr int32_t MaximumAtlasResolution = 1024;
         constexpr int32_t TargetSunSamples       = 64;
         constexpr int32_t SunSamplesPerUpdate    = 4;
-        constexpr float MinimumLightElevation = 0.06f;
+        constexpr float MinimumLightElevation    = 0.06f;
     } // namespace
 
     PlanarShadowCache::PlanarShadowCache(ApplicationState *appState)
@@ -25,34 +25,6 @@ namespace tf3d::renderer
         if (m_AppState != nullptr && m_AppState->resourceManager != nullptr) {
             m_Shader = m_AppState->resourceManager->LoadComputeShader("heightfield/planar_shadow/compute", true);
         }
-    }
-
-    PlanarShadowCache::~PlanarShadowCache()
-    {
-        ReleaseTexture();
-    }
-
-    void PlanarShadowCache::ReleaseTexture()
-    {
-        if (m_RendererID != 0) {
-            glDeleteTextures(1, &m_RendererID);
-            m_RendererID = 0;
-        }
-        m_Resolution = 0;
-        m_IsReady    = false;
-    }
-
-    void PlanarShadowCache::EnsureTexture(int32_t resolution)
-    {
-        resolution = std::clamp(resolution, 1, MaximumAtlasResolution);
-        if (m_RendererID != 0 && m_Resolution == resolution)
-            return;
-
-        ReleaseTexture();
-        m_Resolution = resolution;
-        m_RendererID = base::CreateTexture2D(GL_R16, m_Resolution, m_Resolution, GL_LINEAR,
-                                             base::GetMipLevelCount(m_Resolution));
-        m_IsReady    = false;
     }
 
     bool PlanarShadowCache::Update(HeightfieldPyramid *heightPyramid, uint64_t terrainRevision,
@@ -88,9 +60,9 @@ namespace tf3d::renderer
             atlasMaximumXZ += penumbra;
         }
 
-        const glm::vec2 atlasWorldSize    = glm::max(atlasMaximumXZ - atlasMinimumXZ, glm::vec2(0.000001f));
-        const int32_t requestedResolution = std::max(1, heightPyramid->GetResolution());
-        const bool requiresRebuild        = !m_IsReady ||
+        const glm::vec2 atlasWorldSize = glm::max(atlasMaximumXZ - atlasMinimumXZ, glm::vec2(0.000001f));
+        const int32_t resolution       = std::clamp(heightPyramid->GetResolution(), 1, MaximumAtlasResolution);
+        const bool requiresRebuild     = !m_IsReady ||
                                      m_TerrainRevision != terrainRevision ||
                                      glm::length(normalizedSunDirection - m_SunDirection) > 0.00001f ||
                                      glm::length(m_AtlasMinimumXZ - atlasMinimumXZ) > 0.00001f ||
@@ -100,20 +72,21 @@ namespace tf3d::renderer
                                      std::abs(m_TerrainHeightOffset - terrainHeightOffset) > 0.00001f ||
                                      std::abs(m_TerrainMaximumHeight - terrainMaximumHeight) > 0.00001f ||
                                      std::abs(m_ReceiverHeight - receiverHeight) > 0.00001f ||
-                                     m_Resolution != std::min(requestedResolution, MaximumAtlasResolution);
+                                     m_Texture.GetWidth() != resolution;
         const int32_t targetSamples = sunAngularRadius > 0.0f ? TargetSunSamples : 1;
         const int32_t sampleStart   = requiresRebuild ? 0 : m_SunSamples;
         if (sampleStart >= targetSamples)
             return false;
         const int32_t sampleCount = sampleStart == 0 ? 1 : std::min(SunSamplesPerUpdate, targetSamples - sampleStart);
 
-        EnsureTexture(requestedResolution);
+        m_Texture.Allocate(resolution, resolution, base::GetMipLevelCount(resolution), GL_R16,
+                           GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
         base::BindTexture(0, GL_TEXTURE_2D, heightPyramid->GetRendererID());
 
         m_Shader->Bind();
         m_Shader->SetUniform1i("u_HeightPyramid", 0);
         m_Shader->SetUniform1i("u_PyramidLevels", heightPyramid->GetMipLevels());
-        m_Shader->SetUniform1i("u_OutputResolution", m_Resolution);
+        m_Shader->SetUniform1i("u_OutputResolution", resolution);
         m_Shader->SetUniform3f("u_LightDirection", lightDirection);
         m_Shader->SetUniform1f("u_SunAngularRadius", sunAngularRadius);
         m_Shader->SetUniform1i("u_SampleStart", sampleStart);
@@ -124,18 +97,18 @@ namespace tf3d::renderer
         m_Shader->SetUniform2f("u_TerrainWorldSize", terrainWorldSize, terrainWorldSize);
         m_Shader->SetUniform1f("u_TerrainHeightOffset", terrainHeightOffset);
         m_Shader->SetUniform1f("u_ReceiverHeight", receiverHeight);
-        m_Shader->SetUniform1f("u_ReceiverBias", std::max(0.001f, terrainWorldSize / static_cast<float>(m_Resolution) * 1.5f));
+        m_Shader->SetUniform1f("u_ReceiverBias", std::max(0.001f, terrainWorldSize / static_cast<float>(resolution) * 1.5f));
         const glm::vec2 lightDirectionXZ(lightDirection.x, lightDirection.z);
         m_Shader->SetUniform1f("u_MaxDistance", glm::length(atlasWorldSize) * 2.0f / std::max(glm::length(lightDirectionXZ), 0.000001f));
 
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/planar-shadow/dispatch");
-            glBindImageTexture(0, m_RendererID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_R16);
-            base::DispatchOver(m_Resolution, m_Resolution, WorkgroupSize);
+            m_Texture.BindImage(0, GL_READ_WRITE, GL_R16);
+            base::DispatchOver(resolution, resolution, WorkgroupSize);
         }
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/planar-shadow/mipmap");
-            base::BindTexture(0, GL_TEXTURE_2D, m_RendererID);
+            m_Texture.Bind(0);
             glGenerateMipmap(GL_TEXTURE_2D);
             TF3D_PROFILE_COUNTER_DOMAIN("gpu/mipmap-generations", 1.0, PerformanceMonitor::Domain::Gpu);
             glMemoryBarrier(GL_TEXTURE_UPDATE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
@@ -160,8 +133,7 @@ namespace tf3d::renderer
 
     void PlanarShadowCache::Bind(uint32_t textureSlot) const
     {
-        if (!m_IsReady || m_RendererID == 0)
-            return;
-        base::BindTexture(textureSlot, GL_TEXTURE_2D, m_RendererID);
+        if (m_IsReady)
+            m_Texture.Bind(textureSlot);
     }
 } // namespace tf3d::renderer
