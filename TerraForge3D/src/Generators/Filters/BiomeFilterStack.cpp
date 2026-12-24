@@ -529,6 +529,12 @@ namespace tf3d::generators
             input->CopyTo(output);
             return;
         }
+        if (!pingPongIterations && !iterationsParameter.empty() &&
+            resources.at(passes.front().value("Output", "")) == resources.at(passes.back().value("Output", ""))) {
+            TF3D_LOG_ERROR("Filter '{}' repeats passes that start and end on the same resource; use PingPong instead.", filter.GetName());
+            input->CopyTo(output);
+            return;
+        }
         if (filter.GetPhaseShader(m_AppState, merge.value("Phase", "")) == nullptr) {
             TF3D_LOG_ERROR("Filter '{}' is missing merge phase '{}'.", filter.GetName(), merge.value("Phase", ""));
             input->CopyTo(output);
@@ -543,10 +549,9 @@ namespace tf3d::generators
             return;
         }
 
-        const auto runDeclaredPass = [&](const nlohmann::json &pass, GeneratorData *fallbackReference) {
-            const auto inputResource  = resources.find(pass.value("Input", ""));
-            const auto outputResource = resources.find(pass.value("Output", ""));
-            if (inputResource == resources.end() || outputResource == resources.end() || inputResource->second == nullptr || outputResource->second == nullptr) {
+        const auto runPass = [&](const nlohmann::json &pass, GeneratorData *passInput, GeneratorData *passOutput,
+                                 GeneratorData *fallbackReference) {
+            if (passInput == nullptr || passOutput == nullptr) {
                 TF3D_LOG_ERROR("Filter '{}' references an uninitialized pass resource.", filter.GetName());
                 return false;
             }
@@ -561,8 +566,11 @@ namespace tf3d::generators
                 }
                 reference = referenceResource->second;
             }
-            RunPhase(runtime.statistics.get(), filter, state, context, pass, inputResource->second, outputResource->second, reference);
+            RunPhase(runtime.statistics.get(), filter, state, context, pass, passInput, passOutput, reference);
             return true;
+        };
+        const auto runDeclaredPass = [&](const nlohmann::json &pass, GeneratorData *fallbackReference) {
+            return runPass(pass, resources.at(pass.value("Input", "")), resources.at(pass.value("Output", "")), fallbackReference);
         };
 
         if (filter.NeedsFieldStatistics() && runtime.statistics != nullptr) {
@@ -602,7 +610,7 @@ namespace tf3d::generators
                     return;
                 }
                 const auto &pass   = passes.front();
-                const bool passRan = runDeclaredPass(pass, useOriginalInput ? input : nullptr);
+                const bool passRan = runPass(pass, iterationInput, iterationOutput, useOriginalInput ? input : nullptr);
                 if (!context.IsCurrent()) {
                     return;
                 }
@@ -615,12 +623,15 @@ namespace tf3d::generators
             }
             resources["IterationResult"] = iterationInput;
         } else {
+            GeneratorData *roundInput = resources.at(passes.front().value("Input", ""));
             for (int iteration = 0; iteration < iterations; iteration++) {
-                for (const auto &pass : passes) {
+                for (size_t passIndex = 0; passIndex < passes.size(); passIndex++) {
                     if (!context.IsCurrent()) {
                         return;
                     }
-                    const bool passRan = runDeclaredPass(pass, nullptr);
+                    const auto &pass         = passes[passIndex];
+                    GeneratorData *passInput = passIndex == 0 ? roundInput : resources.at(pass.value("Input", ""));
+                    const bool passRan       = runPass(pass, passInput, resources.at(pass.value("Output", "")), nullptr);
                     if (!context.IsCurrent()) {
                         return;
                     }
@@ -629,6 +640,7 @@ namespace tf3d::generators
                         return;
                     }
                 }
+                roundInput = resources.at(passes.back().value("Output", ""));
             }
         }
 
