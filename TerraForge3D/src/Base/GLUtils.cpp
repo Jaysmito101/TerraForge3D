@@ -1,0 +1,42 @@
+#include "Base/GLUtils.h"
+
+namespace tf3d::base
+{
+    int32_t GetMipLevelCount(int32_t size)
+    {
+        int32_t levels = 1;
+        for (; size > 1; size >>= 1)
+            ++levels;
+        return levels;
+    }
+
+    uint32_t CreateTexture2D(uint32_t format, int32_t width, int32_t height, int32_t filter,
+                             int32_t levels, int32_t wrap)
+    {
+        int32_t minFilter = filter;
+        if (levels > 1)
+            minFilter = filter == GL_LINEAR ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST;
+
+        uint32_t texture = 0;
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexStorage2D(GL_TEXTURE_2D, levels, format, width, height);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return texture;
+    }
+
+    uint32_t CreateFramebuffer(uint32_t colorTexture, uint32_t depthTexture)
+    {
+        uint32_t framebuffer = 0;
+        glGenFramebuffers(1, &framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return framebuffer;
+    }
+} // namespace tf3d::base
