@@ -14,9 +14,10 @@ const float TF3D_NOISE_PI2 = 6.28318530718;
 
 float tf3d_hash12(vec2 p, float seed)
 {
-	vec3 value = fract(vec3(p.xyx + seed) * 0.1031);
+	precise vec3 value = fract(vec3(p.xyx + seed) * 0.1031);
 	value += dot(value, value.yzx + 33.33);
-	return fract((value.x + value.y) * value.z);
+	precise float result = fract((value.x + value.y) * value.z);
+	return result;
 }
 
 vec2 tf3d_hash22(vec2 p, float seed)
