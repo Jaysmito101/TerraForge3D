@@ -25,7 +25,14 @@ namespace tf3d::generators
 
         m_MaskLayer = std::make_shared<MaskLayer>(m_AppState, glm::vec3(1.0f, 0.65f, 0.1f),
                                                   "SlopeRamp");
-        m_UIState   = CaptureState();
+
+        std::string error;
+        if (!m_MaskLayer->UpdateBaseMaskSettings(
+                CreateSerializerNodeFromJson({{"Inspector", {{"SlopeRamp", {{"SampleRadius", 16.0f}}}}}}), error)) {
+            TF3D_LOG_WARN("Could not apply the default base-noise mask settings: {}", error);
+        }
+
+        m_UIState = CaptureState();
         m_State.Replace(m_UIState);
     }
 
@@ -138,21 +145,10 @@ namespace tf3d::generators
             return;
         }
 
-        bool useMask        = state->value.useMask && m_MaskLayer != nullptr;
-        float maskFilterLod = 0.0f;
+        bool useMask = state->value.useMask && m_MaskLayer != nullptr;
         if (useMask) {
             useMask = m_MaskLayer->Apply(state->value.mask, context, sourceBuffer) &&
                       m_MaskLayer->GetTexture() != nullptr;
-            if (useMask && state->value.mask.base.values.has_value()) {
-                const auto maskValues = state->value.mask.base.values->Root();
-                if (maskValues.Contains("SampleRadius")) {
-                    const float referenceRadius =
-                        std::clamp(maskValues.Get<float>("SampleRadius", 1.0f), 0.125f, 8.0f);
-                    const float sampleRadius = std::max(
-                        referenceRadius * static_cast<float>(context->tileResolution) / 1024.0f, 1.0f);
-                    maskFilterLod = std::log2(sampleRadius);
-                }
-            }
         }
 
         sourceBuffer->Bind(0);
@@ -172,7 +168,6 @@ namespace tf3d::generators
                                    : 0);
         m_Shader->SetUniform1i("u_UseMask", useMask ? 1 : 0);
         m_Shader->SetUniform1i("u_InvertMask", useMask && state->value.invertMask ? 1 : 0);
-        m_Shader->SetUniform1f("u_MaskFilterLod", maskFilterLod);
         if (context->seedTexture != nullptr) {
             m_Shader->SetUniform1i("u_SeedTexture", context->seedTexture->Bind(1));
         }
