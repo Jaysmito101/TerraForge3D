@@ -142,6 +142,14 @@ namespace tf3d::inspector
                 if (widget != m_WidgetState.byName.end() && !widget->second.m_VariableName.empty())
                     addVariable(sectionSchema, PathForWidget(widgetLabel), &widget->second);
             }
+            // Hidden values have no widget but are stored with their section, as in SaveState.
+            const std::string sectionPrefix = sectionName + ".";
+            for (const auto &[name, value] : m_ValueState.metadata) {
+                if (name.starts_with(sectionPrefix) && !emitted.contains(name)) {
+                    addVariable(sectionSchema, name, nullptr);
+                    sectionSchema["properties"][value.GetSerializedName()]["x-hidden"] = true;
+                }
+            }
             schema["properties"][sectionName] = sectionSchema;
         }
 

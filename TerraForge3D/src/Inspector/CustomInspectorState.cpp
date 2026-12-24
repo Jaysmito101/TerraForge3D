@@ -123,6 +123,12 @@ namespace tf3d::inspector
                     continue;
                 saveValue(sectionState, value->first, value->second);
             }
+
+            const std::string sectionPrefix = sectionName + ".";
+            for (const auto &[name, value] : m_ValueState.metadata) {
+                if (name.starts_with(sectionPrefix) && savedVariables.insert(name).second)
+                    saveValue(sectionState, name, value);
+            }
             state->Set(sectionName, sectionState);
         }
 
@@ -161,6 +167,14 @@ namespace tf3d::inspector
                 const auto value = m_ValueState.metadata.find(PathForWidget(widgetLabel));
                 if (value != m_ValueState.metadata.end() && value->second.GetSerializedName() == serializedName)
                     return value->first;
+            }
+
+            // Hidden values have no widget to find them by. Older states stored them outside
+            // their section, so an unqualified name may match a value from any section.
+            const std::string sectionPrefix = sectionName.empty() ? std::string{} : sectionName + ".";
+            for (const auto &[name, value] : m_ValueState.metadata) {
+                if (name.starts_with(sectionPrefix) && value.GetSerializedName() == serializedName)
+                    return name;
             }
             return {};
         };
