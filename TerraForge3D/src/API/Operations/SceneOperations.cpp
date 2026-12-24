@@ -119,6 +119,75 @@ namespace tf3d::api
                 [rendererManager] { return rendererManager->GetRendererLights()->Save(); });
         }
 
+        ApiResult GetPostProcessState(tf3d::data::ApplicationState *applicationState)
+        {
+            ApiResult failure;
+            auto *rendererManager = ResolveRendererManager(applicationState, failure);
+            if (rendererManager == nullptr) {
+                return failure;
+            }
+            return operation_helpers::GetSerializedState(
+                [rendererManager] { return rendererManager->GetPostProcessor()->Save(); });
+        }
+
+        ApiResult UpdatePostProcessState(tf3d::data::ApplicationState *applicationState,
+                                         const nlohmann::json &arguments)
+        {
+            ApiResult failure;
+            auto *rendererManager = ResolveRendererManager(applicationState, failure);
+            if (rendererManager == nullptr) {
+                return failure;
+            }
+            auto *postProcessor = rendererManager->GetPostProcessor();
+            return operation_helpers::UpdateSerializedState(
+                arguments,
+                nullptr,
+                [postProcessor] { return postProcessor->Save(); },
+                [postProcessor](const auto &state) { return postProcessor->Load(state); });
+        }
+
+        ApiResult ListLooks(tf3d::data::ApplicationState *applicationState)
+        {
+            ApiResult failure;
+            auto *rendererManager = ResolveRendererManager(applicationState, failure);
+            if (rendererManager == nullptr) {
+                return failure;
+            }
+            nlohmann::json items = nlohmann::json::array();
+            for (const auto &look : rendererManager->GetLooks()) {
+                items.push_back({{"Name", look.name},
+                                 {"Label", look.label},
+                                 {"Description", look.description},
+                                 {"Values", look.values}});
+            }
+            const auto *active = rendererManager->GetActiveLook();
+            return ApiResult::Success({{"items", std::move(items)},
+                                       {"active", active != nullptr ? nlohmann::json(active->name) : nlohmann::json(nullptr)}});
+        }
+
+        ApiResult ApplyLook(tf3d::data::ApplicationState *applicationState,
+                            const nlohmann::json &arguments)
+        {
+            ApiResult failure;
+            auto *rendererManager = ResolveRendererManager(applicationState, failure);
+            if (rendererManager == nullptr) {
+                return failure;
+            }
+            const auto name = arguments.find("Name");
+            if (name == arguments.end() || !name->is_string()) {
+                return ApiResult::Failure(
+                    ApiErrorType::InvalidArguments,
+                    "'Name' is required and must be a string.");
+            }
+            if (!rendererManager->ApplyLook(name->get<std::string>())) {
+                return ApiResult::Failure(
+                    ApiErrorType::InvalidArguments,
+                    "The requested renderer look does not exist or was rejected.",
+                    {{"Name", *name}});
+            }
+            return ApiResult::Success({{"Name", *name}});
+        }
+
         ApiResult GetSkyState(tf3d::data::ApplicationState *applicationState)
         {
             ApiResult failure;
@@ -302,6 +371,10 @@ namespace tf3d::api
                     return applicationState->rendererManager->GetSkyRenderer()->GetSettingsSchema();
                 }
 
+                if (name == "PostProcess.State") {
+                    return applicationState->rendererManager->GetPostProcessor()->GetSettingsSchema();
+                }
+
                 if (name == "Terrain.State") {
                     return applicationState->rendererManager->GetTerrainSettingsSchema();
                 }
@@ -360,6 +433,33 @@ namespace tf3d::api
                     nullptr,
                     [lights] { return lights->Save(); },
                     [lights](const auto &state) { return lights->Load(state); });
+            });
+
+        TF3D_API_REGISTER_OPERATION(
+            operations,
+            "Operations/PostProcess/Definitions/GetState.json",
+            [applicationState](const nlohmann::json &) {
+                return GetPostProcessState(applicationState);
+            });
+        TF3D_API_REGISTER_OPERATION_WITH_RUNTIME(
+            operations,
+            "Operations/PostProcess/Definitions/UpdateState.json",
+            runtime,
+            [applicationState](const nlohmann::json &arguments) {
+                return UpdatePostProcessState(applicationState, arguments);
+            });
+
+        TF3D_API_REGISTER_OPERATION(
+            operations,
+            "Operations/Looks/Definitions/List.json",
+            [applicationState](const nlohmann::json &) {
+                return ListLooks(applicationState);
+            });
+        TF3D_API_REGISTER_OPERATION(
+            operations,
+            "Operations/Looks/Definitions/Apply.json",
+            [applicationState](const nlohmann::json &arguments) {
+                return ApplyLook(applicationState, arguments);
             });
 
         TF3D_API_REGISTER_OPERATION(
