@@ -2,52 +2,43 @@
 #include "common/base_shape_helpers.glsl"
 #include "common/base_shape_terrain_helpers.glsl"
 
-vec2 tf3d_karst_rotate(vec2 value, float angle)
+float standingGround(vec2 p, float cavitySize, float softness)
 {
-	float sine = sin(angle);
-	float cosine = cos(angle);
-	return mat2(cosine, -sine, sine, cosine) * value;
-}
-
-float tf3d_karst_cavityField(vec2 p, float cavitySize, float softness)
-{
-	vec2 cell = floor(p);
-	vec2 local = fract(p);
-	float field = 0.0f;
-	float radiusBase = clamp(cavitySize, 0.08f, 0.85f);
-	float edge = mix(0.006f, 0.22f, clamp(softness, 0.001f, 1.0f));
-
-	for (int y = -1; y <= 1; ++y)
+	ivec2 cell = ivec2(floor(p));
+	float flatFloor = mix(0.72f, 0.0f, softness);
+	float ground = 1.0f;
+	for (int y = -2; y <= 2; ++y)
 	{
-		for (int x = -1; x <= 1; ++x)
+		for (int x = -2; x <= 2; ++x)
 		{
-			vec2 gridOffset = vec2(float(x), float(y));
-			vec2 cellId = cell + gridOffset;
-			vec2 feature = tf3d_terrain_hash22(cellId) - vec2(0.5f);
-			vec2 delta = gridOffset + feature * 0.72f - local;
-			float randomSize = tf3d_terrain_hash22(cellId + vec2(5.3f, 21.7f)).y;
-			float radius = radiusBase * mix(0.72f, 1.18f, randomSize);
-			float cavity = 1.0f - tf3d_shape_smoothstep(radius, radius + edge, length(delta));
-			field = tf3d_shape_smax(field, cavity, 0.055f);
+			ivec2 neighbour = cell + ivec2(x, y);
+			vec3 random = tf3d_hash_cell(ivec3(neighbour, 0), u_Seed ^ (u_NoiseSeed * 7919));
+			vec2 centre = vec2(neighbour) + vec2(0.5f) + (random.xy - vec2(0.5f)) * 0.8f;
+			float radius = cavitySize * mix(0.45f, 1.15f, random.z * random.z);
+			float depth = mix(0.7f, 1.0f, fract(random.z * 7.3f));
+			ground *= 1.0f - depth * (1.0f - tf3d_shape_smootherstep(flatFloor, 1.0f, length(p - centre) / radius));
 		}
 	}
-
-	return clamp(field, 0.0f, 1.0f);
+	return ground;
 }
 
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
 	float scale = tf3d_shape_positive(u_Scale, 0.1f);
-	float rotation = 3.14159265f * clamp(u_Rotation, -360.0f, 360.0f) / 180.0f;
-	vec2 offset = clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
-	vec2 seedOffset = vec2(float(u_Seed) * 0.173f, float(u_Seed) * 0.317f);
-	vec2 p = tf3d_karst_rotate((uv * 2.0f - vec2(1.0f)) * scale + offset + seedOffset, rotation);
-	float cavities = tf3d_karst_cavityField(p, u_CavitySize, u_Softness);
-	float base = 0.5f + 0.5f * tf3d_terrain_fbm2(p, 0.85f, 5, 2.0f, 0.5f);
-	float floorNoise = 0.5f + 0.5f * tf3d_terrain_fbm2(p + vec2(17.0f, -29.0f), 1.7f, 3, 2.0f, 0.5f);
-	float floorHeight = 0.08f + 0.20f * floorNoise;
-	float depth = clamp(u_CavityDepth, 0.0f, 1.0f);
-	float height = mix(base, floorHeight, cavities * depth);
+	float detail = tf3d_shape_positive(u_NoiseFrequency, 0.0001f) / 0.15f;
+	vec2 p = tf3d_shape_domain(uv, scale, u_Rotation, u_Offset);
+	float density = 2.0f * scale;
+	p = tf3d_shape_user_warp(p, tf3d_shape_seed(u_Seed, 0));
+
+	vec2 bent = p + 0.13f * tf3d_shape_noise_vec2(p * 1.3f * detail, tf3d_shape_seed(u_Seed, 1))
+		+ 0.045f * tf3d_shape_noise_vec2(p * 4.3f * detail, tf3d_shape_seed(u_Seed, 2))
+		+ 0.014f * tf3d_shape_noise_vec2(p * 11.0f * detail, tf3d_shape_seed(u_Seed, 3)) * tf3d_shape_octave_weight(density * 11.0f * detail);
+	float cavitySize = clamp(u_CavitySize, 0.08f, 0.85f) * 1.25f;
+	float softness = clamp((u_Softness - 0.5f) / 1.5f, 0.0f, 1.0f);
+	float ground = standingGround(bent, cavitySize, softness);
+
+	float plateau = 0.62f + 0.26f * tf3d_shape_eroded_fbm(p * 0.5f * detail, density * 0.5f * detail, 9, 2.0f, 0.45f, 1.2f, tf3d_shape_seed(u_Seed, 4));
+	float floorHeight = 0.10f + 0.07f * tf3d_shape_fbm(p * 1.1f * detail, density * 1.1f * detail, 7, 2.0f, 0.45f, tf3d_shape_seed(u_Seed, 5));
+	float height = mix(plateau, floorHeight, (1.0f - ground) * clamp(u_CavityDepth, 0.0f, 1.0f));
 	return clamp(height, 0.0f, 1.0f) * clamp(u_Strength, 0.0f, 4.0f);
 }
-
