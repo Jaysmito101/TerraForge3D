@@ -19,11 +19,6 @@ uniform vec2 u_Offset;
 uniform float u_AspectRatio;
 uniform float u_Scale;
 
-int PixelCoordToDataOffset(int x, int y)
-{
-	return y * u_Resolution + x;
-}
-
 void main()
 {
     vec2 texCoord = aTexCoord.xy;
