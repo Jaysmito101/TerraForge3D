@@ -12,8 +12,8 @@ namespace tf3d::renderer
     namespace
     {
         constexpr int32_t SunModeTimeOfDay = 1;
-        constexpr float SunLatitude    = glm::radians(42.0f);
-        constexpr float SunDeclination = glm::radians(12.0f);
+        constexpr float SunLatitude        = glm::radians(42.0f);
+        constexpr float SunDeclination     = glm::radians(12.0f);
     } // namespace
 
     RendererLights::RendererLights(ApplicationState *appState)
