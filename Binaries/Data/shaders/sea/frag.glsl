@@ -2,633 +2,374 @@
 
 out vec4 FragColor;
 
+uniform sampler2D u_Waves;
 uniform sampler2D u_HeightPyramid;
 uniform int u_PyramidLevels;
 uniform sampler2D u_SceneColor;
 uniform sampler2D u_SceneDepth;
+uniform sampler2D u_TerrainSelfShadow;
+uniform sampler2D u_SeaShadow;
+uniform sampler2D u_ShoreDistance;
+uniform bool u_HasTerrainSelfShadow;
 uniform samplerCube u_SpecularMap;
+uniform samplerCube u_IrradianceMap;
 
+uniform mat4 u_ProjectionView;
 uniform mat4 u_InverseProjectionView;
-uniform mat4 u_View;
-uniform mat4 u_InverseProjection;
-uniform bool u_Perspective;
 uniform vec3 u_CameraPosition;
 uniform vec2 u_ViewportResolution;
 
 uniform vec2 u_TerrainMinimumXZ;
 uniform vec2 u_TerrainWorldSize;
 uniform float u_TerrainHeightOffset;
+uniform vec3 u_TerrainAlbedo;
 uniform float u_SeaWorldHeight;
-uniform float u_BottomWorldHeight;
-uniform float u_SideEdgeOffset;
-
 uniform float u_Time;
 
-uniform float u_WaveAmplitude; 
-uniform float u_WaveFrequency; 
-uniform float u_WaveSpeed;     
+uniform float u_WaveHeight;
+uniform float u_WaveLength;
+uniform float u_WindDirection;
+uniform float u_WaveSpeed;
 
+uniform vec3 u_ShallowColor;
+uniform vec3 u_DeepColor;
+uniform float u_DepthScale;
 uniform float u_DetailStrength;
-
-uniform vec3  u_ShallowColor;
-uniform vec3  u_DeepColor;
-uniform float u_DepthScale;     
-
-uniform float u_ScatterStrength;
 
 uniform float u_ReflectionStrength;
 uniform float u_RefractionStrength;
-
 uniform float u_SpecularIntensity;
+uniform float u_ScatterStrength;
+uniform float u_CausticStrength;
 
 uniform float u_FoamIntensity;
 uniform float u_ShorefoamWidth;
-uniform vec3  u_FoamColor;
+uniform vec3 u_FoamColor;
 
-uniform bool  u_EnableSkyLight;
+uniform bool u_EnableSkyLight;
 uniform float u_SkyLightIntensity;
-uniform vec3  u_SunDirection;
-uniform vec3  u_SunColor;
+uniform vec3 u_SunDirection;
+uniform vec3 u_SunColor;
 uniform float u_SunIntensity;
+uniform float u_SunAngularRadius;
 
-const float WAVE_STEEPNESS     = 1.0;  
-const float DETAIL_SCALE       = 31.4; 
-const float FRESNEL_POWER      = 2.7;  
-const float SPECULAR_TIGHTNESS = 256.0;
-const float OPACITY            = 0.96; 
-const float FOAM_SCALE         = 80.0; 
-const float FOAM_COVERAGE      = 0.87; 
-const float SHORE_WIDTH        = 0.055;
-const float SHORE_SOFTNESS     = 0.0;  
-
+#include "common/math.glsl"
+#include "common/hash.glsl"
 #include "common/heightfield_pyramid_sampling.glsl"
+#include "common/atmosphere.glsl"
 
-const float PI  = 3.141592653589793;
-const float TAU = 6.283185307179586;
+const float AIR_TO_WATER = 1.0 / 1.333;
+const float WAVES_PER_TILE = 5.0;
 
-
-float Hash21(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
-
-vec2 Hash22(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.xx + p3.yz) * p3.zy);
-}
-
-float GradientNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-
-    vec2 ga = Hash22(i + vec2(0.0, 0.0)) * 2.0 - 1.0;
-    vec2 gb = Hash22(i + vec2(1.0, 0.0)) * 2.0 - 1.0;
-    vec2 gc = Hash22(i + vec2(0.0, 1.0)) * 2.0 - 1.0;
-    vec2 gd = Hash22(i + vec2(1.0, 1.0)) * 2.0 - 1.0;
-
-    float va = dot(ga, f - vec2(0.0, 0.0));
-    float vb = dot(gb, f - vec2(1.0, 0.0));
-    float vc = dot(gc, f - vec2(0.0, 1.0));
-    float vd = dot(gd, f - vec2(1.0, 1.0));
-
-    return va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * (va - vb - vc + vd);
-}
-
-mat2 FbmRotation() {
-    const float angle = 1.618033 * PI; // golden angle
-    float c = cos(angle), s = sin(angle);
-    return mat2(c, s, -s, c);
-}
-
-float Fbm(vec2 p, int octaves) {
-    float value = 0.0;
-    float amplitude = 0.5;
-    float totalAmplitude = 0.0;
-    mat2 rot = FbmRotation();
-
-    for (int i = 0; i < octaves; i++) {
-        value += amplitude * GradientNoise(p);
-        totalAmplitude += amplitude;
-        p = rot * p * 2.03 + vec2(17.1, 9.2);
-        amplitude *= 0.49;
-    }
-
-    return value / max(totalAmplitude, 0.0001);
-}
-
-float RidgedNoise(vec2 p, int octaves) {
-    float value = 0.0;
-    float amplitude = 0.5;
-    float totalAmplitude = 0.0;
-    mat2 rot = FbmRotation();
-
-    for (int i = 0; i < octaves; i++) {
-        float n = 1.0 - abs(GradientNoise(p));
-        value += amplitude * n * n;
-        totalAmplitude += amplitude;
-        p = rot * p * 2.07 + vec2(-11.7, 6.3);
-        amplitude *= 0.48;
-    }
-
-    return value / max(totalAmplitude, 0.0001);
-}
-
-float WarpedNoise(vec2 p, vec2 flow) {
-    vec2 q = vec2(
-        Fbm(p * 0.6 + flow, 4),
-        Fbm(p * 0.6 - flow + vec2(19.4, 7.1), 4)
-    ) - 0.5;
-    float base   = Fbm(p + q * 1.2, 5);
-    float ridges = RidgedNoise(p * 1.5 - q * 0.4, 4);
-    return base * 0.7 + ridges * 0.3;
-}
-
-struct WaterHit {
-    bool  valid;
-    bool  side;
-    float rayDistance;
-    vec3  worldPosition;
-    vec2  terrainUv;
-    float terrainHeight;
-    vec3  normal;
+struct Surface
+{
+	float height;
+	vec2 slope;
+	float variance;
 };
 
-struct GerstnerResult {
-    float height;
-    vec3  normal;
-    float foam;   // crest-based foam factor
-};
-
-vec2 WorldToTerrainUv(vec2 worldXZ) {
-    vec2 terrainMaxXZ = u_TerrainMinimumXZ + u_TerrainWorldSize;
-    return vec2(
-        (worldXZ.x - u_TerrainMinimumXZ.x) / max(u_TerrainWorldSize.x, 0.0001),
-        (terrainMaxXZ.y - worldXZ.y) / max(u_TerrainWorldSize.y, 0.0001)
-    );
+vec2 WorldToTerrainUv(vec2 worldXZ)
+{
+	vec2 uv = (worldXZ - u_TerrainMinimumXZ) / u_TerrainWorldSize;
+	return vec2(uv.x, 1.0 - uv.y);
 }
 
-bool IsInsideTerrain(vec2 uv) {
-    return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
+float BedHeight(vec2 worldXZ)
+{
+	return TF3D_SamplePyramidChannel(u_HeightPyramid, WorldToTerrainUv(worldXZ), 0, 2) + u_TerrainHeightOffset;
 }
 
-vec3 ReconstructWorldPosition(vec2 screenUv, float depth) {
-    vec4 clip = vec4(screenUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-    vec4 world = u_InverseProjectionView * clip;
-    return world.xyz / max(abs(world.w), 1e-6);
+float ValueNoise(vec2 position)
+{
+	ivec2 cell = ivec2(floor(position));
+	vec2 blend = smoothstep(0.0, 1.0, fract(position));
+	vec4 corners;
+	for (int index = 0; index < 4; ++index)
+		corners[index] = tf3d_hash_to_unit(tf3d_hash(uvec2(cell + ivec2(index & 1, index >> 1))));
+	return mix(mix(corners.x, corners.y, blend.x), mix(corners.z, corners.w, blend.x), blend.y);
 }
 
-vec3 GetRayDirection(vec2 screenUv) {
-    vec2 ndc = screenUv * 2.0 - 1.0;
-    vec4 nearPt = u_InverseProjectionView * vec4(ndc, -1.0, 1.0);
-    vec4 farPt  = u_InverseProjectionView * vec4(ndc,  1.0, 1.0);
-    nearPt /= max(abs(nearPt.w), 1e-6);
-    farPt  /= max(abs(farPt.w),  1e-6);
-    return normalize(farPt.xyz - nearPt.xyz);
+float WaveTileSize()
+{
+	return max(u_WaveLength, 0.001) * u_TerrainWorldSize.x * WAVES_PER_TILE;
 }
 
-float SampleSceneRayDistance(vec2 screenUv, vec3 rayOrigin, vec3 rayDir) {
-    float d = texture(u_SceneDepth, clamp(screenUv, vec2(0.001), vec2(0.999))).r;
-    if (d >= 0.999999) return -1.0;
-    vec3 scenePos = ReconstructWorldPosition(screenUv, d);
-    return dot(scenePos - rayOrigin, rayDir);
+float WaveSteepness(vec2 worldXZ, float depth)
+{
+	float patches = ValueNoise(worldXZ / u_TerrainWorldSize.x * 5.0 + u_Time * 0.01) * 0.6 +
+		ValueNoise(worldXZ / u_TerrainWorldSize.x * 13.0 - u_Time * 0.013) * 0.4;
+	float shoaling = smoothstep(0.0, WaveTileSize() * 0.12, depth);
+	return u_WaveHeight * 0.3 * mix(0.55, 1.3, patches) * mix(0.25, 1.0, shoaling);
 }
 
-GerstnerResult EvaluateGerstnerWaves(vec2 worldXZ, float waterDepth) {
-    const int NUM_WAVES = 8;
-    const vec2 directions[8] = vec2[8](
-        vec2(0.92, 0.38),   vec2(-0.38, 0.92),
-        vec2(0.71, -0.71),  vec2(-0.87, -0.50),
-        vec2(0.17, -0.99),  vec2(-0.62, 0.79),
-        vec2(0.99,  0.10),  vec2(-0.26, -0.97)
-    );
-    const float freqMult[8]  = float[8](1.0, 1.32, 1.78, 2.35, 3.12, 4.07, 5.43, 7.18);
-    const float ampMult[8]   = float[8](1.0, 0.62, 0.38, 0.22, 0.13, 0.075, 0.042, 0.024);
-    const float speedMult[8] = float[8](1.0, 1.15, 0.87, 1.42, 0.73, 1.68, 0.92, 1.31);
+Surface SampleWaves(vec2 worldXZ, vec2 footprintX, vec2 footprintY, float steepness)
+{
+	float wind = radians(u_WindDirection);
+	mat2 mainRotation = tf3d_rotation(-wind);
+	mat2 detailRotation = tf3d_rotation(-wind - 0.7);
+	float mainScale = 1.0 / WaveTileSize();
+	float detailScale = mainScale * 3.83;
+	float detailSteepness = steepness * u_DetailStrength;
 
-    float depthAtten = smoothstep(0.0, max(u_WaveAmplitude * 3.0, 0.01), waterDepth);
+	vec4 mainWaves = textureGrad(u_Waves, mainRotation * worldXZ * mainScale,
+		mainRotation * footprintX * mainScale, mainRotation * footprintY * mainScale);
+	vec4 detailWaves = textureGrad(u_Waves, detailRotation * worldXZ * detailScale + 0.37,
+		detailRotation * footprintX * detailScale, detailRotation * footprintY * detailScale);
 
-    float totalHeight = 0.0;
-    vec2  totalDisplaceXZ = vec2(0.0);
-    vec2  totalGradient = vec2(0.0);
-    float totalFoam = 0.0;
-    float steepness = WAVE_STEEPNESS;
-
-    for (int i = 0; i < NUM_WAVES; i++) {
-        vec2 dir   = normalize(directions[i]);
-        float freq = u_WaveFrequency * freqMult[i];
-        float amp  = u_WaveAmplitude * ampMult[i] * depthAtten;
-        float spd  = u_WaveSpeed * speedMult[i];
-        float k    = TAU * freq;
-        float omega = spd * k;
-
-        float phase = dot(dir, worldXZ) * k - omega * u_Time;
-        float s = sin(phase);
-        float c = cos(phase);
-
-        float Q = steepness / max(k * amp * float(NUM_WAVES), 0.001);
-        Q = clamp(Q, 0.0, 1.0);
-
-        totalDisplaceXZ += Q * amp * dir * c;
-        totalHeight     += amp * s;
-        totalGradient   += dir * (k * amp * c);
-
-        float crestFactor = max(c, 0.0);
-        totalFoam += crestFactor * crestFactor * ampMult[i];
-    }
-
-    vec3 normal = normalize(vec3(-totalGradient.x, 1.0, -totalGradient.y));
-
-    GerstnerResult result;
-    result.height = totalHeight;
-    result.normal = normal;
-    result.foam   = clamp(totalFoam / 2.5, 0.0, 1.0);
-    return result;
+	Surface surface;
+	surface.height = mainWaves.x * steepness / mainScale + detailWaves.x * detailSteepness / detailScale;
+	surface.slope = transpose(mainRotation) * mainWaves.yz * steepness +
+		transpose(detailRotation) * detailWaves.yz * detailSteepness;
+	surface.variance = max(mainWaves.w - dot(mainWaves.yz, mainWaves.yz), 0.0) * steepness * steepness +
+		max(detailWaves.w - dot(detailWaves.yz, detailWaves.yz), 0.0) * detailSteepness * detailSteepness;
+	return surface;
 }
 
-
-vec3 ComputeDetailNormal(vec2 terrainUv, vec3 baseNormal) {
-    float scale = DETAIL_SCALE;
-    float strength = u_DetailStrength;
-
-    vec2 flow1 = vec2(u_Time * 0.035, -u_Time * 0.023);
-    vec2 flow2 = vec2(-u_Time * 0.028, u_Time * 0.019);
-
-    float eps = 0.0008 / scale;
-    vec2 p1 = terrainUv * scale + flow1;
-    vec2 p2 = terrainUv * scale * 2.73 + flow2 + vec2(31.7, 17.3);
-
-    float h1c = Fbm(p1, 5);
-    float h1x = Fbm(p1 + vec2(eps, 0.0), 5);
-    float h1z = Fbm(p1 + vec2(0.0, eps), 5);
-    vec2 grad1 = vec2(h1x - h1c, h1z - h1c) / eps;
-
-    float h2c = Fbm(p2, 4) * 0.5 + RidgedNoise(p2 * 0.8, 3) * 0.5;
-    float h2x = Fbm(p2 + vec2(eps, 0.0), 4) * 0.5 + RidgedNoise((p2 + vec2(eps, 0.0)) * 0.8, 3) * 0.5;
-    float h2z = Fbm(p2 + vec2(0.0, eps), 4) * 0.5 + RidgedNoise((p2 + vec2(0.0, eps)) * 0.8, 3) * 0.5;
-    vec2 grad2 = vec2(h2x - h2c, h2z - h2c) / eps;
-
-    vec2 p3 = terrainUv * scale * 7.5 + flow1 * 2.1 + vec2(53.2, 8.9);
-    float h3c = GradientNoise(p3) * 0.5 + 0.5;
-    float h3x = GradientNoise(p3 + vec2(eps * 2.0, 0.0)) * 0.5 + 0.5;
-    float h3z = GradientNoise(p3 + vec2(0.0, eps * 2.0)) * 0.5 + 0.5;
-    vec2 grad3 = vec2(h3x - h3c, h3z - h3c) / (eps * 2.0);
-
-    vec2 combinedGrad = grad1 * 0.55 + grad2 * 0.32 + grad3 * 0.13;
-
-    vec3 perturbation = vec3(
-        -combinedGrad.x / max(u_TerrainWorldSize.x, 0.0001),
-        0.0,
-         combinedGrad.y / max(u_TerrainWorldSize.y, 0.0001)
-    ) * strength;
-
-    return normalize(baseNormal + perturbation);
+vec3 WaterExtinction()
+{
+	vec3 tint = u_ShallowColor / max(max(u_ShallowColor.r, max(u_ShallowColor.g, u_ShallowColor.b)), 0.0001);
+	return (vec3(0.5) - log(clamp(tint * 0.95, vec3(0.012), vec3(0.95)))) / max(u_DepthScale, 0.001);
 }
 
-float ComputeFoam(vec2 terrainUv, float waterDepth, float waveFoam) {
-    float foam = 0.0;
-
-    float shoreT = clamp(waterDepth / max(u_ShorefoamWidth, 0.001), 0.0, 1.0);
-    if (shoreT < 1.0) {
-        vec2 foamFlow1 = vec2(u_Time * 0.07, -u_Time * 0.048);
-        vec2 foamFlow2 = vec2(-u_Time * 0.052, u_Time * 0.038);
-        float noise1 = WarpedNoise(terrainUv * FOAM_SCALE * 0.35 + foamFlow1 * 0.4, foamFlow1 * 0.6);
-        float noise2 = WarpedNoise(terrainUv * FOAM_SCALE * 0.62 + foamFlow2 * 0.3 + vec2(7.3, 13.1), foamFlow2 * 0.45);
-        float combinedNoise = noise1 * 0.6 + noise2 * 0.4;
-
-        float warpOffset1 = (combinedNoise - 0.5) * 2.2 + sin(terrainUv.x * 18.0 + u_Time * 0.3) * 0.15;
-        float washPhase1 = shoreT * 4.0 - u_Time * 0.18 + warpOffset1;
-        float wave1 = pow(max(0.5 + 0.5 * cos(washPhase1 * TAU), 0.0), 2.5);
-        float retreatBias1 = smoothstep(0.0, 0.6, fract(washPhase1));
-        wave1 *= mix(1.0, 0.4, retreatBias1);
-
-        float warpOffset2 = (noise2 - 0.5) * 1.8 + cos(terrainUv.y * 22.0 - u_Time * 0.25) * 0.12;
-        float washPhase2 = shoreT * 6.3 - u_Time * 0.24 + warpOffset2 + 1.92;
-        float wave2 = pow(max(0.5 + 0.5 * cos(washPhase2 * TAU), 0.0), 3.5) * 0.55;
-
-        float swellWarp = (noise1 - 0.5) * 1.0;
-        float washPhase3 = shoreT * 2.0 - u_Time * 0.08 + swellWarp;
-        float wave3 = pow(max(0.5 + 0.5 * cos(washPhase3 * TAU), 0.0), 2.0) * 0.35;
-
-        float washFoam = max(max(wave1, wave2), wave3);
-
-        float breakup = smoothstep(0.30, 0.68, combinedNoise);
-        float bubbleCoord = terrainUv.x * FOAM_SCALE * 2.0 + terrainUv.y * FOAM_SCALE * 1.5;
-        float bubbles = smoothstep(0.55, 0.85,
-            GradientNoise(vec2(bubbleCoord, terrainUv.y * FOAM_SCALE * 3.0) + foamFlow1 * 2.5) * 0.5 + 0.5);
-
-        float contactPulse = 0.7 + 0.3 * sin(u_Time * 1.2 + combinedNoise * TAU * 2.0);
-        float contactFoam = (1.0 - smoothstep(0.0, 0.12, shoreT)) * 0.85 * contactPulse;
-        contactFoam += bubbles * (1.0 - smoothstep(0.0, 0.25, shoreT)) * 0.3;
-
-        float trailPhase = shoreT * 8.0 + u_Time * 0.15 + noise1 * 3.0;
-        float trail = pow(max(0.5 + 0.5 * sin(trailPhase * TAU), 0.0), 6.0) * 0.25;
-        trail *= smoothstep(0.05, 0.3, shoreT) * (1.0 - smoothstep(0.5, 0.9, shoreT));
-
-        foam += ((washFoam * breakup) + contactFoam + trail) * (1.0 - shoreT * shoreT) * u_FoamIntensity;
-    }
-
-    float whitecapThreshold = 1.0 - FOAM_COVERAGE;
-    float whitecaps = smoothstep(whitecapThreshold, whitecapThreshold + 0.25, waveFoam);
-
-    vec2 wcFlow = vec2(u_Time * 0.05, -u_Time * 0.03);
-    float wcNoise = WarpedNoise(terrainUv * FOAM_SCALE + wcFlow, wcFlow * 0.7);
-    whitecaps *= smoothstep(0.3, 0.7, wcNoise);
-    whitecaps *= smoothstep(0.0, 0.4, shoreT);
-
-    foam += whitecaps * u_FoamIntensity * 0.7;
-
-    return clamp(foam, 0.0, 1.0);
+vec3 SkyIrradiance(vec3 normal)
+{
+	return u_EnableSkyLight ? textureLod(u_IrradianceMap, normal, 0.0).rgb * u_SkyLightIntensity : vec3(0.0);
 }
 
+vec3 ReflectScene(vec3 position, vec3 direction, float roughness, float fresnel)
+{
+	direction = normalize(vec3(direction.x, max(direction.y, 0.01), direction.z));
+	float maximumLod = max(float(textureQueryLevels(u_SpecularMap) - 1), 0.0);
+	vec3 sky = u_EnableSkyLight ? textureLod(u_SpecularMap, direction, roughness * maximumLod).rgb * u_SkyLightIntensity : vec3(0.0);
+	float traceWeight = smoothstep(0.05, 0.12, fresnel);
+	if (traceWeight <= 0.0) return sky;
 
-float ShoreBlendWidth() {
-    float softnessWidth = u_DepthScale * mix(0.025, 0.55, SHORE_SOFTNESS);
-    return max(max(SHORE_WIDTH, 0.0001), softnessWidth);
+	const int STEPS = 18;
+	float size = u_TerrainWorldSize.x;
+	float travelled = size * 0.004;
+	float hit = 0.0;
+	vec2 hitUv = vec2(0.0);
+	float texel = size / float(textureSize(u_HeightPyramid, 0).x);
+	for (int index = 0; index < STEPS && hit < 0.98; ++index)
+	{
+		float stepLength = travelled * 0.32;
+		vec3 samplePosition = position + direction * travelled;
+		vec2 uv = WorldToTerrainUv(samplePosition.xz);
+		if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
+		int level = clamp(int(log2(max(stepLength * 0.3 / texel, 1.0))), 0, u_PyramidLevels - 1);
+		float terrain = TF3D_SamplePyramidChannel(u_HeightPyramid, uv, level, 2) + u_TerrainHeightOffset;
+		float cover = smoothstep(-0.12, 0.12, (terrain - samplePosition.y) / max(stepLength, 1e-5));
+		if (cover > hit)
+		{
+			hit = cover;
+			hitUv = uv;
+		}
+		travelled += stepLength;
+	}
+	if (hit <= 0.0) return sky;
+
+	vec3 normal = TF3D_SamplePyramidTerrainNormal(u_HeightPyramid, hitUv, u_TerrainWorldSize);
+	float shadow = u_HasTerrainSelfShadow ? textureLod(u_TerrainSelfShadow, hitUv, 0.0).r : 1.0;
+	vec3 lighting = u_SunColor * u_SunIntensity * max(dot(normal, normalize(-u_SunDirection)), 0.0) * shadow + SkyIrradiance(normal) * 0.7;
+	return mix(sky, u_TerrainAlbedo * TF3D_INV_PI * lighting, hit * traceWeight);
 }
 
-float HeightfieldWaterCoverage(vec2 terrainUv, float depthFeather) {
-    float terrainHeight = TF3D_SamplePyramidChannel(u_HeightPyramid, terrainUv, 0, 2)
-                        + u_TerrainHeightOffset;
-    return smoothstep(-depthFeather, depthFeather, u_SeaWorldHeight - terrainHeight);
+float Caustics(vec3 bed, float depth, float steepness, float footprint)
+{
+	vec3 sunInWater = refract(normalize(u_SunDirection), vec3(0.0, 1.0, 0.0), AIR_TO_WATER);
+	vec2 entry = bed.xz - sunInWater.xz / min(sunInWater.y, -0.2) * -depth;
+	float tile = WaveTileSize();
+	float offset = tile / 110.0;
+	vec2 filterSize = vec2(max(footprint, offset * 0.7), 0.0);
+	Surface left = SampleWaves(entry - vec2(offset, 0.0), filterSize, filterSize.yx, steepness);
+	Surface right = SampleWaves(entry + vec2(offset, 0.0), filterSize, filterSize.yx, steepness);
+	Surface back = SampleWaves(entry - vec2(0.0, offset), filterSize, filterSize.yx, steepness);
+	Surface front = SampleWaves(entry + vec2(0.0, offset), filterSize, filterSize.yx, steepness);
+
+	float bend = 0.25 * min(depth, tile * 0.09) / (2.0 * offset);
+	vec2 dx = vec2(1.0, 0.0) - (right.slope - left.slope) * bend;
+	vec2 dz = vec2(0.0, 1.0) - (front.slope - back.slope) * bend;
+	float area = abs(dx.x * dz.y - dx.y * dz.x);
+	return clamp(1.0 / max(area, 0.2), 0.5, 3.5);
 }
 
-float SpatialShoreCoverage(vec2 terrainUv) {
-    if (SHORE_SOFTNESS <= 0.0001) return 1.0;
-
-    vec2 levelSize = vec2(textureSize(u_HeightPyramid, 0));
-    vec2 texel = 1.0 / max(levelSize - vec2(1.0), vec2(1.0));
-    float radius = mix(0.75, 12.0, SHORE_SOFTNESS);
-    vec2 offsetX = vec2(texel.x * radius, 0.0);
-    vec2 offsetY = vec2(0.0, texel.y * radius);
-    float depthFeather = max(ShoreBlendWidth() * 0.12, 0.0001);
-
-    float coverage  = HeightfieldWaterCoverage(terrainUv, depthFeather) * 0.20;
-    coverage += HeightfieldWaterCoverage(terrainUv + offsetX, depthFeather) * 0.20;
-    coverage += HeightfieldWaterCoverage(terrainUv - offsetX, depthFeather) * 0.20;
-    coverage += HeightfieldWaterCoverage(terrainUv + offsetY, depthFeather) * 0.20;
-    coverage += HeightfieldWaterCoverage(terrainUv - offsetY, depthFeather) * 0.20;
-    return smoothstep(0.20, 0.98, coverage);
+float FoamPattern(vec2 position, float coverage, float footprint)
+{
+	vec2 drift = vec2(u_Time * 0.05, -u_Time * 0.035);
+	vec2 warp = vec2(ValueNoise(position * 1.7 + drift), ValueNoise(position * 1.7 - drift + 19.0)) - 0.5;
+	float lace = 1.0;
+	float amplitude = 0.55;
+	for (int octave = 0; octave < 4; ++octave)
+	{
+		vec2 samplePosition = position + warp * 1.3 + drift * float(octave);
+		lace -= amplitude * abs(ValueNoise(samplePosition) * 2.0 - 1.0);
+		position = mat2(1.6, 1.2, -1.2, 1.6) * position + 7.3;
+		amplitude *= 0.55;
+	}
+	float pattern = smoothstep(1.0 - coverage, 1.0 - coverage + 0.3, lace);
+	return mix(pattern, coverage * 0.6, smoothstep(0.3, 1.5, footprint));
 }
 
+void main()
+{
+	vec2 pixel = 1.0 / u_ViewportResolution;
+	vec2 screenUv = gl_FragCoord.xy * pixel;
+	vec3 origin = tf3d_unproject(u_InverseProjectionView, screenUv, 0.0);
+	vec3 rayDirection = normalize(tf3d_unproject(u_InverseProjectionView, screenUv, 1.0) - origin);
 
-WaterHit EmptyWaterHit() {
-    WaterHit hit;
-    hit.valid = false;
-    hit.side = false;
-    hit.rayDistance = 0.0;
-    hit.worldPosition = vec3(0.0);
-    hit.terrainUv = vec2(0.0);
-    hit.terrainHeight = 0.0;
-    hit.normal = vec3(0.0, 1.0, 0.0);
-    return hit;
-}
+	vec2 minimumXZ = u_TerrainMinimumXZ;
+	vec2 maximumXZ = u_TerrainMinimumXZ + u_TerrainWorldSize;
+	vec2 safeDirection = mix(rayDirection.xz, vec2(1e-6), lessThan(abs(rayDirection.xz), vec2(1e-6)));
+	vec2 toMinimum = (minimumXZ - origin.xz) / safeDirection;
+	vec2 toMaximum = (maximumXZ - origin.xz) / safeDirection;
+	vec2 entries = min(toMinimum, toMaximum);
+	float boxEntry = max(max(entries.x, entries.y), 0.0);
+	float boxExit = min(max(toMinimum.x, toMaximum.x), max(toMinimum.y, toMaximum.y));
+	if (boxExit <= boxEntry) discard;
 
-WaterHit FindTopHit(vec3 rayOrigin, vec3 rayDir) {
-    WaterHit hit = EmptyWaterHit();
-    if (abs(rayDir.y) < 0.00001) return hit;
+	vec3 entryPosition = origin + rayDirection * boxEntry;
+	bool side = entryPosition.y < u_SeaWorldHeight;
+	if (side && boxEntry <= 0.0) discard;
+	float surfaceDistance = side ? boxEntry : (u_SeaWorldHeight - origin.y) / min(rayDirection.y, -1e-6);
+	if (!side && (rayDirection.y >= -1e-6 || surfaceDistance > boxExit)) discard;
 
-    float t = (u_SeaWorldHeight - rayOrigin.y) / rayDir.y;
-    if (t <= 0.0) return hit;
+	vec3 position = origin + rayDirection * surfaceDistance;
+	float depth = u_SeaWorldHeight - BedHeight(position.xz);
+	if (side ? position.y < u_SeaWorldHeight - depth : depth <= 0.0) discard;
 
-    for (int iter = 0; iter < 3; iter++) {
-        vec3 pos = rayOrigin + rayDir * t;
-        vec2 uv = WorldToTerrainUv(pos.xz);
-        if (!IsInsideTerrain(uv)) return EmptyWaterHit();
+	vec4 clip = u_ProjectionView * vec4(position, 1.0);
+	gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
 
-        float terrainH = TF3D_SamplePyramidChannel(u_HeightPyramid, clamp(uv, vec2(0.0), vec2(1.0)), 0, 2)
-                        + u_TerrainHeightOffset;
-        float depth = u_SeaWorldHeight - terrainH;
-        if (depth <= 0.0001) return EmptyWaterHit();
+	vec3 rayX = normalize(tf3d_unproject(u_InverseProjectionView, screenUv + vec2(pixel.x, 0.0), 1.0) - tf3d_unproject(u_InverseProjectionView, screenUv + vec2(pixel.x, 0.0), 0.0));
+	vec3 rayY = normalize(tf3d_unproject(u_InverseProjectionView, screenUv + vec2(0.0, pixel.y), 1.0) - tf3d_unproject(u_InverseProjectionView, screenUv + vec2(0.0, pixel.y), 0.0));
+	float eyeHeight = surfaceDistance * max(-rayDirection.y, 0.02);
+	vec2 footprintX = (rayX.xz / max(-rayX.y, 0.02) - rayDirection.xz / max(-rayDirection.y, 0.02)) * eyeHeight;
+	vec2 footprintY = (rayY.xz / max(-rayY.y, 0.02) - rayDirection.xz / max(-rayDirection.y, 0.02)) * eyeHeight;
+	float footprint = sqrt(max(length(footprintX), 1e-6) * max(length(footprintY), 1e-6));
 
-        GerstnerResult waves = EvaluateGerstnerWaves(pos.xz, depth);
-        float surfaceY = max(u_SeaWorldHeight + waves.height,
-                             terrainH + max(depth * 0.7, 0.0005));
-        t = (surfaceY - rayOrigin.y) / rayDir.y;
-    }
+	float steepness = WaveSteepness(position.xz, depth);
+	Surface surface = SampleWaves(position.xz, footprintX, footprintY, steepness);
+	vec3 wallNormal = entries.x > entries.y ? vec3(-sign(rayDirection.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(rayDirection.z));
+	vec3 normal = side ? wallNormal : normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
+	vec3 view = -rayDirection;
+	float nDotV = dot(normal, view);
+	if (nDotV < 0.03) normal = normalize(normal + view * (0.03 - nDotV));
+	nDotV = max(dot(normal, view), 0.03);
 
-    vec3 pos = rayOrigin + rayDir * t;
-    vec2 uv = WorldToTerrainUv(pos.xz);
-    if (!IsInsideTerrain(uv) || t <= 0.0) return EmptyWaterHit();
+	vec3 toSun = normalize(-u_SunDirection);
+	vec2 terrainUv = WorldToTerrainUv(position.xz);
+	float sunVisibility = textureLod(u_SeaShadow, terrainUv, 0.0).r * TF3D_CloudShadow(position);
+	vec3 sunLight = u_SunColor * u_SunIntensity * sunVisibility;
+	vec3 skyLight = SkyIrradiance(vec3(0.0, 1.0, 0.0));
+	vec3 surfaceLight = sunLight * max(toSun.y, 0.0) + skyLight;
 
-    float terrainH = TF3D_SamplePyramidChannel(u_HeightPyramid, clamp(uv, vec2(0.0), vec2(1.0)), 0, 2)
-                    + u_TerrainHeightOffset;
-    float depth = u_SeaWorldHeight - terrainH;
-    if (depth <= 0.0001 || pos.y < terrainH) return EmptyWaterHit();
+	vec3 extinction = WaterExtinction();
+	float sceneDepth = textureLod(u_SceneDepth, screenUv, 0.0).r;
+	vec3 bed = tf3d_unproject(u_InverseProjectionView, screenUv, sceneDepth);
+	vec2 bedUv = screenUv;
+	if (!side && u_RefractionStrength > 0.0)
+	{
+		float swayFilter = max(WaveTileSize() * 0.05, footprint * 3.0);
+		Surface swell = SampleWaves(position.xz, vec2(swayFilter, 0.0), vec2(0.0, swayFilter), steepness);
+		float swayDepth = min(max(u_SeaWorldHeight - bed.y, 0.0), WaveTileSize() * 0.4);
+		vec4 target = u_ProjectionView * vec4(bed - vec3(swell.slope.x, 0.0, swell.slope.y) * swayDepth * 0.25 * u_RefractionStrength, 1.0);
+		vec2 targetUv = clamp(target.xy / target.w * 0.5 + 0.5, pixel, 1.0 - pixel);
+		vec3 candidate = tf3d_unproject(u_InverseProjectionView, targetUv, textureLod(u_SceneDepth, targetUv, 0.0).r);
+		if (candidate.y < u_SeaWorldHeight && all(greaterThan(candidate.xz, minimumXZ)) && all(lessThan(candidate.xz, maximumXZ)))
+		{
+			bed = candidate;
+			bedUv = targetUv;
+		}
+	}
+	bool bedVisible = all(greaterThan(bed.xz, minimumXZ - 0.001)) && all(lessThan(bed.xz, maximumXZ + 0.001)) && sceneDepth < 1.0;
+	float bedDepth = bedVisible ? max(u_SeaWorldHeight - bed.y, 0.0) : 0.0;
+	float viewPath = bedVisible ? distance(position, bed) : boxExit - surfaceDistance;
+	vec3 sunInWater = refract(-toSun, vec3(0.0, 1.0, 0.0), AIR_TO_WATER);
+	float sunPath = bedDepth / max(-sunInWater.y, 0.5);
 
-    GerstnerResult waves = EvaluateGerstnerWaves(pos.xz, depth);
+	vec3 bedColor = textureLod(u_SceneColor, bedUv, 0.0).rgb;
+	float blurRadius = min(0.05 * min(viewPath, bedDepth * 2.0) / max(footprint, 1e-6), 14.0);
+	if (bedVisible && blurRadius > 0.75)
+	{
+		const int TAPS = 10;
+		float weightSum = 1.0;
+		for (int index = 0; index < TAPS; ++index)
+		{
+			float angle = float(index) * TF3D_GOLDEN_ANGLE;
+			vec2 tapUv = clamp(bedUv + vec2(cos(angle), sin(angle)) * sqrt((float(index) + 0.5) / float(TAPS)) * blurRadius * pixel, pixel, 1.0 - pixel);
+			vec3 tap = tf3d_unproject(u_InverseProjectionView, tapUv, textureLod(u_SceneDepth, tapUv, 0.0).r);
+			if (tap.y > u_SeaWorldHeight || any(lessThan(tap.xz, minimumXZ)) || any(greaterThan(tap.xz, maximumXZ))) continue;
+			bedColor += textureLod(u_SceneColor, tapUv, 0.0).rgb;
+			weightSum += 1.0;
+		}
+		bedColor /= weightSum;
+	}
+	if (bedVisible && u_CausticStrength > 0.0 && toSun.y > 0.0)
+	{
+		vec2 bedTerrainUv = WorldToTerrainUv(bed.xz);
+		float bedSun = u_HasTerrainSelfShadow ? textureLod(u_TerrainSelfShadow, bedTerrainUv, 0.0).r : 1.0;
+		float fade = smoothstep(0.0, WaveTileSize() * 0.02, bedDepth) * exp(-2.0 * bedDepth / max(u_DepthScale, 0.001)) *
+			(1.0 - smoothstep(0.002, 0.012, footprint / WaveTileSize()));
+		if (fade > 0.01)
+			bedColor *= mix(1.0, Caustics(bed, bedDepth, WaveSteepness(bed.xz, bedDepth), footprint), 0.7 * bedSun * fade * min(u_CausticStrength, 1.4));
+	}
 
-    hit.valid = true;
-    hit.side = false;
-    hit.rayDistance = t;
-    hit.worldPosition = pos;
-    hit.terrainUv = uv;
-    hit.terrainHeight = terrainH;
-    hit.normal = waves.normal;
-    return hit;
-}
+	vec3 pathTransmittance = exp(-extinction * viewPath);
+	vec3 bedTransmittance = exp(-extinction * (viewPath + sunPath));
+	float shallowness = exp(-1.5 * depth / max(u_DepthScale, 0.001));
+	vec3 scatterColor = u_DeepColor + u_ShallowColor * 0.22 * shallowness * u_ScatterStrength;
+	float below = max(u_SeaWorldHeight - position.y, 0.0);
+	vec3 water = bedColor * bedTransmittance +
+		scatterColor * TF3D_INV_PI * surfaceLight * exp(-extinction * below) * (1.0 - pathTransmittance);
 
-WaterHit FindSideHit(vec3 rayOrigin, vec3 rayDir) {
-    WaterHit hit = EmptyWaterHit();
-    vec2 safeDir = vec2(
-        abs(rayDir.x) > 0.00001 ? rayDir.x : 0.00001,
-        abs(rayDir.z) > 0.00001 ? rayDir.z : 0.00001
-    );
-    vec2 invDir = 1.0 / safeDir;
-    vec2 t0 = (u_TerrainMinimumXZ - rayOrigin.xz) * invDir;
-    vec2 t1 = (u_TerrainMinimumXZ + u_TerrainWorldSize - rayOrigin.xz) * invDir;
-    vec2 tNear = min(t0, t1);
-    vec2 tFar  = max(t0, t1);
-    float nearDist = max(tNear.x, tNear.y);
-    float farDist  = min(tFar.x, tFar.y);
-    bool originInside = IsInsideTerrain(WorldToTerrainUv(rayOrigin.xz));
-    float t = originInside ? farDist : nearDist;
-    if (t <= 0.0 || farDist < nearDist) return hit;
+	vec3 color;
+	float foam = 0.0;
+	if (side)
+	{
+		color = water + skyLight * TF3D_INV_PI * 0.02 * u_ReflectionStrength;
+		float rim = 1.0 - smoothstep(0.0, max(u_TerrainWorldSize.x * 0.0012, footprint), below);
+		color += u_ShallowColor * TF3D_INV_PI * surfaceLight * rim * 0.5;
+	}
+	else
+	{
+		// Light leaking through crests that stand between the viewer and the sun.
+		float crest = clamp(surface.height / max(WaveTileSize() * steepness * 0.05, 1e-5), 0.0, 1.0);
+		float backlight = pow(max(dot(rayDirection, toSun), 0.0), 3.0);
+		water += u_ShallowColor * TF3D_INV_PI * sunLight * crest * backlight * u_ScatterStrength * 0.6;
 
-    vec3 pos = rayOrigin + rayDir * t;
-    vec2 uv = clamp(WorldToTerrainUv(pos.xz), vec2(0.0), vec2(1.0));
-    float terrainH = TF3D_SamplePyramidChannel(u_HeightPyramid, uv, 0, 2) + u_TerrainHeightOffset;
-    float depth = u_SeaWorldHeight - terrainH;
-    if (depth <= 0.0001 ||
-        pos.y < terrainH - u_SideEdgeOffset ||
-        pos.y > u_SeaWorldHeight + u_SideEdgeOffset)
-        return EmptyWaterHit();
+		float slopeDeviation = sqrt(surface.variance);
+		float fresnel = 0.02 + 0.98 * pow(1.0 - nDotV, 5.0 * exp(-2.69 * slopeDeviation)) / (1.0 + 22.7 * pow(slopeDeviation, 1.5));
+		float alphaSquared = clamp(surface.variance + 0.0004 + u_SunAngularRadius * u_SunAngularRadius * 0.25, 0.0004, 1.0);
+		vec3 reflection = ReflectScene(position, reflect(rayDirection, normal), clamp(sqrt(sqrt(alphaSquared)) * 0.6, 0.0, 1.0), fresnel);
+		color = mix(water, reflection, clamp(fresnel * u_ReflectionStrength, 0.0, 1.0));
 
-    vec2 terrainMaxXZ = u_TerrainMinimumXZ + u_TerrainWorldSize;
-    float edgeEps = max(max(u_TerrainWorldSize.x, u_TerrainWorldSize.y) * 0.0005, 0.0001);
-    vec3 normal = vec3(0.0);
-    if      (abs(pos.x - u_TerrainMinimumXZ.x) < edgeEps) normal = vec3(-1.0, 0.0, 0.0);
-    else if (abs(pos.x - terrainMaxXZ.x)       < edgeEps) normal = vec3( 1.0, 0.0, 0.0);
-    else if (abs(pos.z - u_TerrainMinimumXZ.y) < edgeEps) normal = vec3( 0.0, 0.0,-1.0);
-    else                                                   normal = vec3( 0.0, 0.0, 1.0);
+		vec3 halfVector = normalize(toSun + view);
+		float nDotH = max(dot(normal, halfVector), 0.0);
+		float nDotL = max(dot(normal, toSun), 0.0);
+		float denominator = nDotH * nDotH * (alphaSquared - 1.0) + 1.0;
+		float distribution = alphaSquared / (TF3D_PI * denominator * denominator);
+		float sunFresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, halfVector), 0.0), 5.0);
+		float visibility = 0.5 / max(mix(2.0 * nDotL * nDotV, nDotL + nDotV, sqrt(alphaSquared)), 0.02);
+		color += sunLight * min(distribution * visibility * sunFresnel * nDotL, 40.0) * u_SpecularIntensity;
 
-    hit.valid = true;
-    hit.side = true;
-    hit.rayDistance = t;
-    hit.worldPosition = pos;
-    hit.terrainUv = uv;
-    hit.terrainHeight = terrainH;
-    hit.normal = normal;
-    return hit;
-}
+		float shoreDistance = textureLod(u_ShoreDistance, terrainUv, 0.0).r;
+		float shoreWidth = max(u_ShorefoamWidth, 0.001) * u_TerrainWorldSize.x * 0.06;
+		float along = ValueNoise(position.xz / shoreWidth * 0.35);
+		float swash = 0.5 + 0.5 * sin(u_Time * 0.6 + along * 12.0);
+		float contact = 1.0 - smoothstep(0.0, shoreWidth * mix(0.25, 0.55, swash), shoreDistance);
+		float front = shoreWidth * mix(0.45, 0.95, fract(u_Time * 0.06 + along * 2.0));
+		float wash = (1.0 - smoothstep(0.0, shoreWidth * 0.18, abs(shoreDistance - front))) * (1.0 - smoothstep(0.6, 0.95, front / shoreWidth));
+		float whitecaps = smoothstep(0.55, 1.1, crest * u_WaveHeight) * 0.8;
+		float coverage = clamp(max(max(contact * 0.8, wash * 0.5), whitecaps) * u_FoamIntensity * 1.5, 0.0, 0.95);
+		if (coverage > 0.01)
+		{
+			float foamScale = 90.0 / u_TerrainWorldSize.x;
+			foam = FoamPattern(position.xz * foamScale, coverage, footprint * foamScale);
+		}
+		color = mix(color, u_FoamColor * TF3D_INV_PI * (surfaceLight + sunLight * nDotL * 0.2), foam * 0.85);
+	}
 
-
-vec3 aces(vec3 x) {
-    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-}
-
-
-void main() {
-    vec2 screenUv = gl_FragCoord.xy / max(u_ViewportResolution, vec2(1.0));
-    vec3 rayOrigin = u_CameraPosition;
-    vec3 rayDir = GetRayDirection(screenUv);
-
-    WaterHit topHit  = FindTopHit(rayOrigin, rayDir);
-    WaterHit sideHit = FindSideHit(rayOrigin, rayDir);
-    WaterHit hit = topHit;
-    if (sideHit.valid && (!hit.valid || sideHit.rayDistance < hit.rayDistance))
-        hit = sideHit;
-    if (!hit.valid) discard;
-
-    float sceneRayDist = SampleSceneRayDistance(screenUv, rayOrigin, rayDir);
-    if (sceneRayDist >= 0.0 && hit.rayDistance > sceneRayDist + 0.008)
-        discard;
-
-    float heightfieldDepth = max(u_SeaWorldHeight - hit.terrainHeight, 0.0);
-    float rayWaterDepth = sceneRayDist >= 0.0
-                        ? max(sceneRayDist - hit.rayDistance, 0.0)
-                        : heightfieldDepth;
-    float terrainIncidence = max(abs(dot(rayDir, hit.normal)), 0.15);
-    float heightfieldRayDepth = heightfieldDepth / terrainIncidence;
-    float waterDepth = hit.side ? heightfieldDepth : min(rayWaterDepth, heightfieldRayDepth);
-
-    float shoreBlendW = ShoreBlendWidth();
-    float shoreDepth = hit.side ? heightfieldDepth : min(waterDepth, heightfieldDepth);
-    float shoreMaskW = max(shoreBlendW,
-                           fwidth(shoreDepth) * mix(1.0, 2.5, SHORE_SOFTNESS));
-    float depthShoreCoverage = smoothstep(0.0, shoreMaskW, shoreDepth);
-    float spatialCoverage = hit.side ? 1.0 : SpatialShoreCoverage(hit.terrainUv);
-    float shoreCoverage = mix(depthShoreCoverage,
-                              min(depthShoreCoverage, spatialCoverage),
-                              SHORE_SOFTNESS);
-
-    vec3 normal = hit.normal;
-    if (!hit.side) {
-        normal = ComputeDetailNormal(hit.terrainUv, hit.normal);
-    }
-
-    vec3 viewDir = normalize(rayOrigin - hit.worldPosition);
-    float NdotV = clamp(dot(normal, viewDir), 0.0, 1.0);
-    vec3 lightDir = normalize(-u_SunDirection);
-    float NdotL = max(dot(normal, lightDir), 0.0);
-
-    float depthScale = max(u_DepthScale, 0.001);
-    vec3 absorptionColor = mix(u_ShallowColor, u_DeepColor, 0.3) * 2.5 + vec3(0.05, 0.15, 0.12);
-    absorptionColor = clamp(absorptionColor, 0.0, 1.0);
-    vec3 absorption = vec3(
-        exp(-waterDepth * (1.0 - absorptionColor.r) * 3.0 / depthScale),
-        exp(-waterDepth * (1.0 - absorptionColor.g) * 3.0 / depthScale),
-        exp(-waterDepth * (1.0 - absorptionColor.b) * 3.0 / depthScale)
-    );
-    float depthT = 1.0 - exp(-waterDepth / (depthScale * 0.4));
-    depthT = clamp(depthT, 0.0, 1.0);
-    vec3 waterColor = mix(u_ShallowColor, u_DeepColor, depthT);
-
-    vec2 macroFlow = vec2(u_Time * 0.015, -u_Time * 0.011);
-    float macroVar = WarpedNoise(hit.terrainUv * 1.2 + macroFlow, macroFlow * 0.4);
-    waterColor *= mix(0.85, 1.10, macroVar);
-
-    float bodyLighting = hit.side ? (0.20 + NdotL * 0.15) : (0.35 + NdotL * 0.30);
-    vec3 waterBody = waterColor * bodyLighting;
-
-    float sideVolume = hit.side
-        ? clamp((u_SeaWorldHeight - hit.worldPosition.y) / max(heightfieldDepth, 0.001), 0.0, 1.0)
-        : 0.0;
-    if (hit.side) {
-        waterBody *= mix(1.0, 0.30, sideVolume);
-    }
-
-    vec2 refractionOffset = hit.side ? vec2(0.0)
-        : normal.xz * u_RefractionStrength * (0.3 + depthT * 0.4);
-    vec2 refractedUv = clamp(screenUv + refractionOffset, vec2(0.001), vec2(0.999));
-    vec3 refractedScene = pow(max(texture(u_SceneColor, refractedUv).rgb, vec3(0.0)), vec3(2.2));
-
-    float refractionVis = 1.0;
-    if (!hit.side) {
-        vec3 refractRayDir = GetRayDirection(refractedUv);
-        float refractSceneDist = SampleSceneRayDistance(refractedUv, rayOrigin, refractRayDir);
-        if (refractSceneDist >= 0.0 && refractSceneDist < hit.rayDistance - 0.008)
-            refractionVis = 0.0;
-    }
-
-    vec3 underwaterScene = refractedScene * absorption;
-
-    float refractionBlend = hit.side ? 0.0
-        : clamp((1.0 - depthT) * 0.35 * refractionVis, 0.0, 0.35);
-    vec3 surface = mix(waterBody, underwaterScene, refractionBlend);
-
-    float F0 = 0.02;
-    float fresnel = F0 + (1.0 - F0) * pow(1.0 - NdotV, FRESNEL_POWER);
-    fresnel = clamp(fresnel, 0.0, 1.0);
-
-    if (u_EnableSkyLight && !hit.side) {
-        vec3 reflDir = reflect(-viewDir, normal);
-        float maxLod = max(float(textureQueryLevels(u_SpecularMap) - 1), 0.0);
-        float roughness = mix(0.25, 0.08, depthT);
-        vec3 envReflection = textureLod(u_SpecularMap, reflDir, roughness * maxLod).rgb;
-        envReflection *= vec3(0.72, 0.85, 0.95);
-        surface += envReflection * fresnel * u_ReflectionStrength * u_SkyLightIntensity * 0.5;
-    }
-
-    if (!hit.side) {
-        vec3 halfVec = normalize(lightDir + viewDir);
-        float NdotH = max(dot(normal, halfVec), 0.0);
-        float specular = pow(NdotH, SPECULAR_TIGHTNESS);
-        float specBroad = pow(NdotH, SPECULAR_TIGHTNESS * 0.15) * 0.06;
-        surface += u_SunColor * u_SunIntensity * u_SpecularIntensity
-                 * (specular + specBroad) * (0.04 + fresnel * 0.5);
-    }
-
-    if (!hit.side) {
-        float sss = pow(max(dot(viewDir, -lightDir), 0.0), 4.0);
-        GerstnerResult wavesForSSS = EvaluateGerstnerWaves(hit.worldPosition.xz, heightfieldDepth);
-        float crestMask = clamp(wavesForSSS.height / max(u_WaveAmplitude * 0.5, 0.001), 0.0, 1.0);
-        float shallowBoost = (1.0 - depthT) * 0.5;
-        vec3 scatterCol = u_ShallowColor * 2.0 + vec3(0.01, 0.08, 0.06);
-        surface += scatterCol * u_SunIntensity * sss * (crestMask + shallowBoost)
-                 * u_ScatterStrength * 0.3;
-    }
-
-    GerstnerResult foamWaves = EvaluateGerstnerWaves(hit.worldPosition.xz, heightfieldDepth);
-    float foam = hit.side ? 0.0 : ComputeFoam(hit.terrainUv, heightfieldDepth, foamWaves.foam);
-
-    if (hit.side) {
-        float landEdge = 1.0 - smoothstep(0.0, max(shoreBlendW * 1.8, 0.001),
-                                           max(hit.worldPosition.y - hit.terrainHeight, 0.0));
-        vec2 sideFlow = vec2(u_Time * 0.04, -u_Time * 0.03);
-        float sideNoise = WarpedNoise(hit.terrainUv * FOAM_SCALE * 0.5 + sideFlow, sideFlow * 0.5);
-        foam = landEdge * smoothstep(0.45, 0.85, sideNoise) * u_FoamIntensity * 0.35;
-    }
-
-    vec3 foamLit = u_FoamColor * (0.7 + NdotL * 0.3);
-    surface = mix(surface, foamLit, foam);
-
-    surface = aces(max(surface, vec3(0.0)));
-    surface = pow(max(surface, vec3(0.0)), vec3(1.0 / 2.2));
-
-    float alpha = hit.side
-        ? OPACITY * mix(0.86, 0.98, sideVolume)
-        : OPACITY * mix(0.82, 0.995, depthT);
-    if (!hit.side) {
-        float shoreFade = mix(1.0, shoreCoverage, SHORE_SOFTNESS);
-        alpha *= shoreFade;
-    }
-    alpha = clamp(alpha, 0.0, 1.0);
-    alpha = max(alpha, foam * 0.9);
-
-    FragColor = vec4(surface, alpha);
+	color = TF3D_ApplyAtmosphere(max(color, vec3(0.0)), u_CameraPosition, position);
+	float alpha = side ? 1.0 : max(smoothstep(0.0, max(u_TerrainWorldSize.x * 0.0008, footprint * 0.5), depth), foam);
+	FragColor = vec4(color, alpha);
 }
