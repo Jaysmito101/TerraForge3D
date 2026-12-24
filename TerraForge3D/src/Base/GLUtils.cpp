@@ -99,6 +99,6 @@ namespace tf3d::base
     {
         glDispatchCompute((width + groupSize - 1) / groupSize, (height + groupSize - 1) / groupSize, groupsZ);
         TF3D_PROFILE_COUNTER_DOMAIN("gpu/dispatches", 1.0, PerformanceMonitor::Domain::Gpu);
-        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_UPDATE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     }
 } // namespace tf3d::base
