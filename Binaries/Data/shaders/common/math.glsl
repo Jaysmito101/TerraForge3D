@@ -30,11 +30,6 @@ vec3 tf3d_fade(vec3 t)
 	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
 
-float tf3d_luminance(vec3 color)
-{
-	return dot(color, vec3(0.2126, 0.7152, 0.0722));
-}
-
 vec3 tf3d_unproject(mat4 inverseProjectionView, vec2 screenUv, float depth)
 {
 	vec4 world = inverseProjectionView * vec4(vec3(screenUv, depth) * 2.0 - 1.0, 1.0);
