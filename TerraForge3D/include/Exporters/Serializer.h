@@ -386,6 +386,9 @@ namespace tf3d::exporters
                 return static_cast<Value>(GetTyped<Underlying>(
                     key, SerializerValueType::Integer, static_cast<Underlying>(defaultValue)));
             } else if constexpr (std::floating_point<Value>) {
+                if (GetStoredType(key) == SerializerValueType::Integer) {
+                    return static_cast<Value>(GetTyped<int64_t>(key, SerializerValueType::Integer, 0));
+                }
                 return GetTyped<Value>(key, SerializerValueType::Float, defaultValue);
             } else if constexpr (std::same_as<Value, std::string>) {
                 return GetTyped<std::string>(key, SerializerValueType::String, defaultValue);
