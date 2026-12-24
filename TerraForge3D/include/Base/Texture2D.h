@@ -43,12 +43,14 @@ namespace tf3d::base
         }
 
     private:
+        void Upload(uint32_t internalFormat, uint32_t format, uint32_t type, const void *data, int32_t wrap);
+
         unsigned char *m_Data = nullptr;
         std::string m_Path;
-        bool m_IsLoaded = false;
-        uint32_t m_Width, m_Height;
-        uint32_t m_RendererID;
-        uint32_t m_InternalFormat, m_DataFormat;
+        bool m_IsLoaded       = false;
+        uint32_t m_Width      = 0;
+        uint32_t m_Height     = 0;
+        uint32_t m_RendererID = 0;
     };
 
 } // namespace tf3d::base
