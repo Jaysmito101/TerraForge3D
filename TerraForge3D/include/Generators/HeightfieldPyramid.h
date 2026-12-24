@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Base/Base.h"
+#include "Base/Texture2DStorage.h"
 #include "Generators/HeightfieldRayQuery.h"
 
 #include <cstdint>
@@ -20,7 +21,6 @@ namespace tf3d::generators
     {
     public:
         explicit HeightfieldPyramid(ApplicationState *appState);
-        ~HeightfieldPyramid();
 
         bool Rebuild(GeneratorData *heightmap);
 
@@ -34,15 +34,15 @@ namespace tf3d::generators
 
         inline uint32_t GetRendererID() const
         {
-            return m_RendererID;
+            return m_Texture.GetRendererID();
         }
         inline int32_t GetResolution() const
         {
-            return m_Resolution;
+            return m_Texture.GetWidth();
         }
         inline int32_t GetMipLevels() const
         {
-            return m_MipLevels;
+            return m_Texture.GetMipLevels();
         }
         inline bool IsReady() const
         {
@@ -50,16 +50,11 @@ namespace tf3d::generators
         }
 
     private:
-        void EnsureTexture(int32_t resolution);
-        void ReleaseTexture();
-
         data::ApplicationState *m_AppState = nullptr;
         std::optional<base::ComputeShader> m_Shader;
         HeightfieldRayQuery m_RayQuery;
-        uint32_t m_RendererID = 0;
-        int32_t m_Resolution  = 0;
-        int32_t m_MipLevels   = 0;
-        bool m_IsReady        = false;
+        base::Texture2DStorage m_Texture;
+        bool m_IsReady = false;
     };
 
 } // namespace tf3d::generators
