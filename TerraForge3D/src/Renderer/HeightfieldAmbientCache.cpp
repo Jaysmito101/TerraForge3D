@@ -134,8 +134,7 @@ namespace tf3d::renderer
             work = m_PendingWork;
         }
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, work.heightPyramid->GetRendererID());
+        base::BindTexture(0, GL_TEXTURE_2D, work.heightPyramid->GetRendererID());
 
         m_GenerateShader->Bind();
         m_GenerateShader->SetUniform1i("u_HeightPyramid", 0);
@@ -148,14 +147,10 @@ namespace tf3d::renderer
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/heightfield-ambient/gpu");
             glBindImageTexture(0, work.outputRendererID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
-            glDispatchCompute((work.outputResolution + WorkgroupSize - 1) / WorkgroupSize,
-                              (work.outputResolution + WorkgroupSize - 1) / WorkgroupSize, 1);
-            TF3D_PROFILE_COUNTER_DOMAIN("gpu/dispatches", 1.0, PerformanceMonitor::Domain::Gpu);
-            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+            base::DispatchOver(work.outputResolution, work.outputResolution, WorkgroupSize);
         }
         m_GenerateShader->Unbind();
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, 0);
+        base::BindTexture(0, GL_TEXTURE_2D, 0);
 
         {
             std::lock_guard lock(m_WorkMutex);
@@ -203,8 +198,7 @@ namespace tf3d::renderer
     {
         if (!m_IsReady || m_RendererID == 0)
             return;
-        glActiveTexture(GL_TEXTURE0 + textureSlot);
-        glBindTexture(GL_TEXTURE_2D, m_RendererID);
+        base::BindTexture(textureSlot, GL_TEXTURE_2D, m_RendererID);
     }
 
 } // namespace tf3d::renderer

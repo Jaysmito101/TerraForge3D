@@ -108,8 +108,7 @@ namespace tf3d::renderer
         const int32_t sampleCount = sampleStart == 0 ? 1 : std::min(SunSamplesPerUpdate, targetSamples - sampleStart);
 
         EnsureTexture(requestedResolution);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, heightPyramid->GetRendererID());
+        base::BindTexture(0, GL_TEXTURE_2D, heightPyramid->GetRendererID());
 
         m_Shader->Bind();
         m_Shader->SetUniform1i("u_HeightPyramid", 0);
@@ -132,15 +131,11 @@ namespace tf3d::renderer
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/planar-shadow/dispatch");
             glBindImageTexture(0, m_RendererID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_R16);
-            glDispatchCompute((m_Resolution + WorkgroupSize - 1) / WorkgroupSize,
-                              (m_Resolution + WorkgroupSize - 1) / WorkgroupSize, 1);
-            TF3D_PROFILE_COUNTER_DOMAIN("gpu/dispatches", 1.0, PerformanceMonitor::Domain::Gpu);
-            glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_UPDATE_BARRIER_BIT);
+            base::DispatchOver(m_Resolution, m_Resolution, WorkgroupSize);
         }
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/planar-shadow/mipmap");
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, m_RendererID);
+            base::BindTexture(0, GL_TEXTURE_2D, m_RendererID);
             glGenerateMipmap(GL_TEXTURE_2D);
             TF3D_PROFILE_COUNTER_DOMAIN("gpu/mipmap-generations", 1.0, PerformanceMonitor::Domain::Gpu);
             glMemoryBarrier(GL_TEXTURE_UPDATE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
@@ -167,7 +162,6 @@ namespace tf3d::renderer
     {
         if (!m_IsReady || m_RendererID == 0)
             return;
-        glActiveTexture(GL_TEXTURE0 + textureSlot);
-        glBindTexture(GL_TEXTURE_2D, m_RendererID);
+        base::BindTexture(textureSlot, GL_TEXTURE_2D, m_RendererID);
     }
 } // namespace tf3d::renderer
