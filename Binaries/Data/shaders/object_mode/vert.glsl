@@ -26,11 +26,6 @@ uniform float u_HeightOffset;
 uniform float u_SolidDepth;
 
 
-int PixelCoordToDataOffset(int x, int y)
-{
-	return y * u_Resolution + x;
-}
-
 #include "common/height_sampling.glsl"
 
 void main()
