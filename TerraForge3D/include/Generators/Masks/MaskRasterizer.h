@@ -51,7 +51,7 @@ namespace tf3d::generators
 
         tf3d::data::ApplicationState *m_AppState = nullptr;
         bool m_AllowNegativeValues               = false;
-        std::unordered_map<int, std::shared_ptr<tf3d::base::ComputeShader>> m_Shaders; 
+        std::unordered_map<int, std::shared_ptr<tf3d::base::ComputeShader>> m_Shaders;
         std::optional<tf3d::base::ComputeShader> m_CopyShader;
         std::optional<tf3d::base::ComputeShader> m_SignedPreviewShader;
         std::shared_ptr<tf3d::base::ShaderStorageBuffer> m_StrokeSettingsBuffer;
