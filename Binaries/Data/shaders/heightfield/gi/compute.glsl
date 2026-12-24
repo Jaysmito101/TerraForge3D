@@ -23,24 +23,13 @@ uniform int u_SamplesThisDispatch;
 uniform int u_TargetSamples;
 uniform bool u_ResetAccumulation;
 uniform float u_HeightBias;
+uniform vec3 u_TerrainAlbedo;
 
 #include "common/heightfield_ray_query.glsl"
 #include "common/heightfield_pyramid_sampling.glsl"
 #include "common/sampling.glsl"
 
-const float INV_PI = 0.3183098861837907;
-const float PI = 3.141592653589793;
 const float EPSILON = 0.000001;
-const vec3 TERRAIN_ALBEDO = vec3(0.98, 0.96, 0.90);
-
-mat3 BuildTangentFrame(vec3 normal)
-{
-	vec3 tangent = abs(normal.y) < 0.999
-		? normalize(cross(normal, vec3(0.0, 1.0, 0.0)))
-		: normalize(cross(normal, vec3(1.0, 0.0, 0.0)));
-	vec3 bitangent = normalize(cross(normal, tangent));
-	return mat3(tangent, bitangent, normal);
-}
 
 vec3 EvaluateTerrainBounceSource(vec2 hitUv, vec3 hitNormal)
 {
@@ -59,7 +48,7 @@ vec3 EvaluateTerrainBounceSource(vec2 hitUv, vec3 hitNormal)
 		skyIrradiance = textureLod(u_SkyIrradiance, hitNormal, 0.0).rgb * u_SkyLightIntensity;
 	}
 
-	return TERRAIN_ALBEDO * (directIrradiance + skyIrradiance) * INV_PI;
+	return u_TerrainAlbedo * (directIrradiance + skyIrradiance) * TF3D_INV_PI;
 }
 
 void main()
@@ -70,7 +59,7 @@ void main()
 	vec2 uv = (vec2(outputCoordinate) + vec2(0.5)) / float(u_OutputResolution);
 	float receiverHeight = TF3D_SamplePyramidChannel(u_HeightPyramid, uv, 0, 2);
 	vec3 receiverNormal = TF3D_SamplePyramidTerrainNormal(u_HeightPyramid, uv, u_TerrainWorldSize);
-	mat3 tangentFrame = BuildTangentFrame(receiverNormal);
+	mat3 tangentFrame = tf3d_tangentFrame(receiverNormal);
 
 	vec4 accumulation = u_ResetAccumulation
 		? vec4(0.0)
@@ -79,8 +68,7 @@ void main()
 
 	for (int dispatchSample = 0; dispatchSample < u_SamplesThisDispatch; ++dispatchSample)
 	{
-		uint sampleIndex = uint(u_SampleStart + dispatchSample);
-		vec2 samplePoint = tf3d_sampleHammersley(sampleIndex, targetSamples);
+		vec2 samplePoint = tf3d_sampleR2(u_SampleStart + dispatchSample, vec2(0.5));
 		vec3 localDirection = tf3d_sampleCosineHemisphere(samplePoint.x, samplePoint.y);
 		vec3 rayDirection = normalize(tangentFrame * localDirection);
 		vec3 incomingRadiance = vec3(0.0);
@@ -108,7 +96,7 @@ void main()
 			}
 		}
 
-		accumulation.rgb += max(incomingRadiance, vec3(0.0)) * PI;
+		accumulation.rgb += max(incomingRadiance, vec3(0.0)) * TF3D_PI;
 		accumulation.a += 1.0;
 	}
 
