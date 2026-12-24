@@ -2,8 +2,8 @@
 
 #include "Generators/Filters/BiomeFilter.h"
 #include "Generators/Filters/Solver/DrainageSolver.h"
-#include "Generators/Filters/Solver/FieldTexture.h"
 #include "Generators/Filters/Solver/SolverDispatchQueue.h"
+#include "Generators/Filters/Solver/SolverTexturePool.h"
 #include "Generators/GenerationContext.h"
 #include "Generators/GeneratorDataStatistics.h"
 
@@ -45,7 +45,7 @@ namespace tf3d::generators
 
     private:
         data::ApplicationState *m_AppState = nullptr;
-        FieldTexturePool m_Pool;
+        SolverTexturePool m_Pool;
         DrainageSolver m_Drainage;
     };
 
