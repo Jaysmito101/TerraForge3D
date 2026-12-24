@@ -33,6 +33,28 @@ namespace tf3d::base
         return texture;
     }
 
+    uint32_t CreateTexture3D(uint32_t format, int32_t width, int32_t height, int32_t depth, int32_t filter,
+                             int32_t wrap)
+    {
+        uint32_t texture = 0;
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_3D, texture);
+        glTexStorage3D(GL_TEXTURE_3D, 1, format, width, height, depth);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, wrap);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, wrap);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, wrap);
+        glBindTexture(GL_TEXTURE_3D, 0);
+        return texture;
+    }
+
+    void BindTexture(uint32_t slot, uint32_t target, uint32_t texture)
+    {
+        glActiveTexture(GL_TEXTURE0 + slot);
+        glBindTexture(target, texture);
+    }
+
     uint32_t CreateFramebuffer(uint32_t colorTexture, uint32_t depthTexture)
     {
         uint32_t framebuffer = 0;

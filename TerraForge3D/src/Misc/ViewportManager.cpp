@@ -288,7 +288,7 @@ namespace tf3d::misc
         m_Width          = imageSize.x;
         m_Height         = imageSize.y;
         m_RendererViewport->SetAspectRatio(m_Width / (m_Height + 0.000000001f));
-        ImGui::Image((ImTextureID)(uint64_t)m_RendererViewport->GetFrameBuffer()->GetColorTexture(), imageSize, ImVec2(0, 1), ImVec2(1, 0));
+        ImGui::Image((ImTextureID)(uint64_t)m_RendererViewport->GetDisplayBuffer()->GetColorTexture(), imageSize, ImVec2(0, 1), ImVec2(1, 0));
         const ImVec2 imageMin = ImGui::GetItemRectMin();
         const ImVec2 imageMax = ImGui::GetItemRectMax();
         m_IsActive            = ImGui::IsItemHovered();
