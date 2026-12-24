@@ -11,12 +11,11 @@ uniform vec2 u_TerrainWorldSize;
 uniform float u_AoRadius;
 uniform float u_HeightBias;
 
+#include "common/math.glsl"
 #include "common/heightfield_pyramid_sampling.glsl"
 
 const int HORIZON_AZIMUTH_COUNT = 16;
 const int SKY_ELEVATION_SAMPLES = 4;
-const float PI = 3.141592653589793;
-const float HALF_PI = 1.5707963267948966;
 const float EPSILON = 0.000001;
 
 float ComputeHorizonAngle(vec2 uv, vec2 directionUv, float radiusWorld)
@@ -42,7 +41,7 @@ float ComputeHorizonAngle(vec2 uv, vec2 directionUv, float radiusWorld)
 		horizonTangent = max(horizonTangent, heightDifference / max(distanceWorld, EPSILON));
 	}
 
-	return clamp(atan(max(horizonTangent, 0.0)), 0.0, HALF_PI);
+	return clamp(atan(max(horizonTangent, 0.0)), 0.0, TF3D_HALF_PI);
 }
 
 vec3 SkyDirection(vec2 horizontalDirection, float elevation)
@@ -69,7 +68,7 @@ void main()
 	float unoccludedWeight = 0.0;
 	vec3 visibleDirectionSum = vec3(0.0);
 	vec3 unoccludedDirectionSum = vec3(0.0);
-	float azimuthStep = 2.0 * PI / float(HORIZON_AZIMUTH_COUNT);
+	float azimuthStep = TF3D_TWO_PI / float(HORIZON_AZIMUTH_COUNT);
 	float horizonAngles[HORIZON_AZIMUTH_COUNT];
 
 	for (int azimuthIndex = 0; azimuthIndex < HORIZON_AZIMUTH_COUNT; ++azimuthIndex)
@@ -86,9 +85,9 @@ void main()
 		float azimuth = (float(azimuthIndex) + 0.5) * azimuthStep;
 		vec2 horizontalDirection = vec2(cos(azimuth), sin(azimuth));
 		float horizonAngle = 0.5 * (horizonAngles[azimuthIndex] + horizonAngles[nextAzimuthIndex]);
-		float visibleElevationSpan = HALF_PI - horizonAngle;
+		float visibleElevationSpan = TF3D_HALF_PI - horizonAngle;
 		float visibleElevationStep = visibleElevationSpan / float(SKY_ELEVATION_SAMPLES);
-		float fullElevationStep = HALF_PI / float(SKY_ELEVATION_SAMPLES);
+		float fullElevationStep = TF3D_HALF_PI / float(SKY_ELEVATION_SAMPLES);
 
 		for (int elevationIndex = 0; elevationIndex < SKY_ELEVATION_SAMPLES; ++elevationIndex)
 		{
