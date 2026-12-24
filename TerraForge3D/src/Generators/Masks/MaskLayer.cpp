@@ -14,7 +14,7 @@ namespace tf3d::generators
           m_AllowNegativeValues(allowNegativeValues),
           m_BaseMaskGenerator(appState, std::move(defaultTypeID)),
           m_MaskTool(appState, vizColor, allowNegativeValues),
-          m_Rasterizer(appState, m_BaseMaskGenerator, allowNegativeValues),
+          m_Rasterizer(appState, allowNegativeValues),
           m_UIState(State{m_BaseMaskGenerator.GetState(), m_MaskTool.GetState()}),
           m_State(m_UIState),
           m_Texture(std::make_shared<GeneratorTexture>(
@@ -33,7 +33,6 @@ namespace tf3d::generators
           m_UIState(other.m_State.Capture().value),
           m_State(m_UIState),
           m_Texture(std::move(other.m_Texture)),
-          m_BaseTexture(std::move(other.m_BaseTexture)),
           m_VisualizationTexture(std::move(other.m_VisualizationTexture))
     {
         other.m_AppState = nullptr;
@@ -52,7 +51,6 @@ namespace tf3d::generators
         m_UIState             = other.m_State.Capture().value;
         m_State.Replace(m_UIState);
         m_Texture              = std::move(other.m_Texture);
-        m_BaseTexture          = std::move(other.m_BaseTexture);
         m_VisualizationTexture = std::move(other.m_VisualizationTexture);
 
         other.m_AppState = nullptr;
@@ -70,9 +68,6 @@ namespace tf3d::generators
                 m_AllowNegativeValues ? GeneratorTextureStorage::R16F : GeneratorTextureStorage::R16);
         } else {
             m_Texture->Resize(size, size);
-        }
-        if (m_BaseTexture != nullptr) {
-            m_BaseTexture->Resize(size, size);
         }
         if (m_VisualizationTexture != nullptr) {
             const int visualizationSize = std::min(size, kMaxVisualizationResolution);
@@ -135,29 +130,16 @@ namespace tf3d::generators
             return false;
         }
 
-        if (state.base.runtimeMode < 0) {
-            m_BaseTexture.reset();
-        } else if (m_BaseTexture == nullptr) {
-            m_BaseTexture = std::make_unique<GeneratorTexture>(m_Texture->GetWidth(),
-                                                               m_Texture->GetHeight(),
-                                                               m_AllowNegativeValues
-                                                                   ? GeneratorTextureStorage::R16F
-                                                                   : GeneratorTextureStorage::R16);
-        }
-
         const MaskStroke *activeStroke = state.tool.activeStroke.has_value()
                                              ? &*state.tool.activeStroke
                                              : nullptr;
-        const bool rendered            = m_Rasterizer.Render(sourceData,
-                                                             context,
-                                                             m_BaseMaskGenerator,
-                                                             state.base,
-                                                             state.tool.strokes,
-                                                             activeStroke,
-                                                             m_Texture.get(),
-                                                             m_BaseTexture.get(),
-                                                             true);
-        return rendered;
+        return m_Rasterizer.Render(sourceData,
+                                   context,
+                                   m_BaseMaskGenerator,
+                                   state.base,
+                                   state.tool.strokes,
+                                   activeStroke,
+                                   m_Texture.get());
     }
 
     bool MaskLayer::ShowSettings(bool showViewportMask)

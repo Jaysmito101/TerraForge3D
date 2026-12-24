@@ -25,6 +25,7 @@
     }
   ],
   "CustomData": {
-    "Shader": "masks/calculated_mask/coastline.glsl"
+    "Shader": "masks/calculated_mask/coastline.glsl",
+    "UsesTerrainMips": false
   }
 }

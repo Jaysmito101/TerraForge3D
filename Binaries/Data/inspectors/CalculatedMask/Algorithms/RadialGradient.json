@@ -25,6 +25,7 @@
     }
   ],
   "CustomData": {
-    "Shader": "masks/calculated_mask/radial_gradient.glsl"
+    "Shader": "masks/calculated_mask/radial_gradient.glsl",
+    "UsesTerrainMips": false
   }
 }

@@ -137,7 +137,6 @@ namespace tf3d::generators
         State m_UIState;
         base::GeneratorState<State> m_State;
         std::shared_ptr<GeneratorTexture> m_Texture;
-        std::unique_ptr<GeneratorTexture> m_BaseTexture;
         std::unique_ptr<GeneratorTexture> m_VisualizationTexture;
     };
 

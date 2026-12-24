@@ -8,6 +8,7 @@
     }
   ],
   "CustomData": {
-    "Shader": "masks/calculated_mask/height_contour.glsl"
+    "Shader": "masks/calculated_mask/height_contour.glsl",
+    "UsesTerrainMips": false
   }
 }

@@ -38,8 +38,9 @@ namespace tf3d::generators
             std::string description;
             std::string shaderPath;
             std::string shaderSource;
-            int selectionValue = -1;
-            int runtimeMode    = -1;
+            int selectionValue   = -1;
+            int runtimeMode      = -1;
+            bool usesTerrainMips = true;
         };
 
         explicit BaseMaskGenerator(tf3d::data::ApplicationState *state,
@@ -64,17 +65,16 @@ namespace tf3d::generators
 
         inline bool IsAvailable() const
         {
-            return m_MetadataLoaded && m_Inspector != nullptr && !m_ShaderSource.empty();
+            return m_MetadataLoaded && m_Inspector != nullptr && !m_ShaderTemplate.empty();
         }
 
-        inline const std::string &GetShaderSource() const
-        {
-            return m_ShaderSource;
-        }
+        std::string BuildShaderSource(int runtimeMode, const std::string &imageFormat) const;
+
+        bool UsesTerrainMips(int runtimeMode) const;
 
     private:
         bool LoadMetadata();
-        bool BuildShaderSource(const std::string &baseShaderSource);
+        bool LoadShaderModules(const std::string &baseShaderSource);
         int GetSelectedTypeIndex() const;
         int GetShaderModeForType(int typeIndex) const;
         int FindTypeIndexByID(const std::string &id) const;
@@ -84,7 +84,7 @@ namespace tf3d::generators
         std::shared_ptr<inspector::CustomInspector> m_Inspector;
         std::vector<AlgorithmDefinition> m_Algorithms;
         std::string m_DefaultTypeID = "None";
-        std::string m_ShaderSource;
+        std::string m_ShaderTemplate;
         int m_SelectedAlgorithmIndex = -1;
         bool m_MetadataLoaded        = false;
     };

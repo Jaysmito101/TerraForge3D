@@ -14,7 +14,7 @@
     },
     {
       "Name": "SampleRadius",
-      "Default": 1
+      "Default": 4
     }
   ],
   "CustomData": {

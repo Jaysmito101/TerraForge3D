@@ -16,6 +16,7 @@ namespace tf3d::generators
     {
         constexpr const char *kShaderUniformMarker = "/* TF3D_CALCULATED_MASK_UNIFORMS */";
         constexpr const char *kShaderModuleMarker  = "/* TF3D_CALCULATED_MASK_MODULES */";
+        constexpr const char *kMaskFormatMarker    = "TF3D_MASK_FORMAT";
         constexpr const char *kNoneTypeID          = "None";
 
         std::string StripGlslComments(const std::string &source)
@@ -146,33 +147,6 @@ namespace tf3d::generators
             return true;
         }
 
-        std::string AssembleShader(const std::string &baseSource,
-                                   const std::string &uniformDeclarations,
-                                   const std::vector<BaseMaskGenerator::AlgorithmDefinition> &algorithms)
-        {
-            std::string generated;
-            for (size_t index = 0; index < algorithms.size(); ++index) {
-                generated += "\n#define evaluate tf3d_calculated_mask_evaluate_" + std::to_string(index) + "\n";
-                generated += algorithms[index].shaderSource;
-                if (!generated.empty() && generated.back() != '\n')
-                    generated.push_back('\n');
-                generated += "#undef evaluate\n";
-            }
-
-            generated += "\nfloat tf3d_calculated_mask_dispatch(inout MaskContext context)\n{\n    switch (u_Mode)\n    {\n";
-            for (size_t index = 0; index < algorithms.size(); ++index) {
-                generated += "        case " + std::to_string(index) + ": return tf3d_calculated_mask_evaluate_" +
-                             std::to_string(index) + "(context);\n";
-            }
-            generated += "        default: return 1.0;\n    }\n}\n";
-
-            std::string result = baseSource;
-            if (!utils::ReplaceAll(result, kShaderUniformMarker, uniformDeclarations))
-                return {};
-            if (!utils::ReplaceAll(result, kShaderModuleMarker, generated))
-                return {};
-            return result;
-        }
     } // namespace
 
     BaseMaskGenerator::BaseMaskGenerator(tf3d::data::ApplicationState *state,
@@ -192,7 +166,7 @@ namespace tf3d::generators
         const auto shaderSource = m_AppState->resourceManager->LoadShaderSource(
             "masks/mask_gen", false, &shaderSourceLoaded);
         if (shaderSourceLoaded) {
-            BuildShaderSource(shaderSource);
+            LoadShaderModules(shaderSource);
         } else {
             TF3D_LOG_ERROR("Calculated mask preview shader source could not be loaded.");
         }
@@ -267,13 +241,14 @@ namespace tf3d::generators
             algorithm.shaderPath     = *shaderPath;
             algorithm.selectionValue = m_Inspector->GetSectionSelectionValue(sectionName)
                                            .value_or(static_cast<int32_t>(m_Algorithms.size()));
+            algorithm.usesTerrainMips = m_Inspector->GetSectionCustomDataBool(sectionName, "UsesTerrainMips").value_or(true);
             m_Algorithms.push_back(std::move(algorithm));
         }
 
         return !m_Algorithms.empty();
     }
 
-    bool BaseMaskGenerator::BuildShaderSource(const std::string &baseShaderSource)
+    bool BaseMaskGenerator::LoadShaderModules(const std::string &baseShaderSource)
     {
         if (baseShaderSource.find(kShaderUniformMarker) == std::string::npos) {
             TF3D_LOG_ERROR("Calculated mask shader is missing the inspector uniform declaration marker.");
@@ -281,6 +256,10 @@ namespace tf3d::generators
         }
         if (baseShaderSource.find(kShaderModuleMarker) == std::string::npos) {
             TF3D_LOG_ERROR("Calculated mask shader is missing the module assembly marker.");
+            return false;
+        }
+        if (baseShaderSource.find(kMaskFormatMarker) == std::string::npos) {
+            TF3D_LOG_ERROR("Calculated mask shader is missing the mask format marker.");
             return false;
         }
 
@@ -328,13 +307,6 @@ namespace tf3d::generators
             m_Algorithms[index].runtimeMode = static_cast<int>(index);
         }
 
-        const std::string finalSource = AssembleShader(baseShaderSource, *uniformDeclarations, m_Algorithms);
-        if (finalSource.empty()) {
-            TF3D_LOG_ERROR("Base mask shader assembly failed; calculated base generation is unavailable.");
-            m_Algorithms.clear();
-            return false;
-        }
-
         AlgorithmDefinition none;
         none.id             = kNoneTypeID;
         none.label          = "None";
@@ -357,8 +329,34 @@ namespace tf3d::generators
             return false;
         }
 
-        m_ShaderSource = finalSource;
+        m_ShaderTemplate = baseShaderSource;
+        utils::ReplaceAll(m_ShaderTemplate, kShaderUniformMarker, *uniformDeclarations);
         return true;
+    }
+
+    std::string BaseMaskGenerator::BuildShaderSource(int runtimeMode, const std::string &imageFormat) const
+    {
+        if (m_ShaderTemplate.empty())
+            return {};
+
+        std::string module = "float evaluate(inout MaskContext context) { return 0.0; }\n";
+        if (runtimeMode >= 0) {
+            const int typeIndex = FindTypeIndexByMode(runtimeMode);
+            if (typeIndex < 0)
+                return {};
+            module = m_Algorithms[typeIndex].shaderSource;
+        }
+
+        std::string source = m_ShaderTemplate;
+        utils::ReplaceAll(source, kShaderModuleMarker, module);
+        utils::ReplaceAll(source, kMaskFormatMarker, imageFormat);
+        return source;
+    }
+
+    bool BaseMaskGenerator::UsesTerrainMips(int runtimeMode) const
+    {
+        const int typeIndex = runtimeMode >= 0 ? FindTypeIndexByMode(runtimeMode) : -1;
+        return typeIndex >= 0 && m_Algorithms[typeIndex].usesTerrainMips;
     }
 
     int BaseMaskGenerator::FindTypeIndexByID(const std::string &id) const

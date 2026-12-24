@@ -11,7 +11,13 @@
     },
     {
       "Name": "SampleRadius",
-      "Default": 1
+      "Default": 4
+    },
+    {
+      "Name": "Range",
+      "Constraints": [0, 1],
+      "Default": [0.3, 1],
+      "Description": "Normalized roughness to include. Smooth slopes count as smooth, however steep they are."
     }
   ],
   "CustomData": {

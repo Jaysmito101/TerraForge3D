@@ -1,7 +1,7 @@
 {
   "Name": "FlowWetness",
-  "Label": "Flow accumulation / wetness",
-  "Description": "Approximates locally wet terrain from lowland, concavity, and gentle slope.",
+  "Label": "Wetness",
+  "Description": "Selects low, gentle ground where water would collect.",
   "Params": [
     {
       "$include": "../Parameters/Common/Range.json"
@@ -13,8 +13,8 @@
       "Name": "Range",
       "Type": "Vector2",
       "Default": [
-        0.35,
-        0.8
+        0.55,
+        1
       ],
       "Constraints": [
         0,

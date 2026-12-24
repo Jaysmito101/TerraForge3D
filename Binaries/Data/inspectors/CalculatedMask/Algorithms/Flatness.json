@@ -8,6 +8,12 @@
     },
     {
       "$include": "../Parameters/Terrain/SampleRadius.json"
+    },
+    {
+      "Name": "Range",
+      "Constraints": [0, 1],
+      "Default": [0.8, 1],
+      "Description": "Normalized flatness to include: 1 is level ground, 0 is a vertical wall."
     }
   ],
   "CustomData": {

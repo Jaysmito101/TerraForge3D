@@ -11,6 +11,7 @@
     }
   ],
   "CustomData": {
-    "Shader": "masks/calculated_mask/dots.glsl"
+    "Shader": "masks/calculated_mask/dots.glsl",
+    "UsesTerrainMips": false
   }
 }

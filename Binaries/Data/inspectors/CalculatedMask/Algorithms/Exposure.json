@@ -16,7 +16,7 @@
       "Name": "Range",
       "Type": "Vector2",
       "Default": [
-        0.5,
+        0.6,
         1
       ],
       "Constraints": [
@@ -24,7 +24,7 @@
         1
       ],
       "Label": "Exposure range",
-      "Description": "Normalized directional exposure range to include."
+      "Description": "Normalized exposure to include: 1 faces the direction, 0 faces away, and flat ground is 0.5."
     }
   ],
   "CustomData": {

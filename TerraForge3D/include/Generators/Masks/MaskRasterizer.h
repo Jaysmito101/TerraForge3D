@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 TF3D_FWD_DEC_CLASS(ComputeShader, tf3d::base)
@@ -21,8 +22,9 @@ namespace tf3d::generators
     class MaskRasterizer
     {
     public:
+        static constexpr int kStrokeBoxSegments = 16;
+
         MaskRasterizer(tf3d::data::ApplicationState *appState,
-                       const BaseMaskGenerator &baseGenerator,
                        bool allowNegativeValues = false);
         ~MaskRasterizer() = default;
 
@@ -37,39 +39,25 @@ namespace tf3d::generators
                     const BaseMaskGenerator::State &baseState,
                     const std::vector<MaskStroke> &strokes,
                     const MaskStroke *activeStroke,
-                    GeneratorTexture *destination,
-                    GeneratorTexture *baseTexture,
-                    bool rebuildBase);
+                    GeneratorTexture *destination);
 
         GeneratorTexture *GetPreviewTexture(GeneratorTexture *sourceTexture,
                                             GeneratorTexture *visualizationTexture,
                                             bool invert);
 
     private:
-        enum class DispatchInput {
-            SourceTerrain,
-            CachedBaseTexture
-        };
-
-        void UploadStrokes(const std::vector<MaskStroke> &strokes, const MaskStroke *activeStroke);
-        bool Dispatch(GeneratorData *sourceData,
-                      const GenerationContext *context,
-                      const BaseMaskGenerator &baseGenerator,
-                      const BaseMaskGenerator::State &baseState,
-                      GeneratorTexture *destination,
-                      GeneratorTexture *baseTexture,
-                      int strokeCount,
-                      DispatchInput input);
+        tf3d::base::ComputeShader *GetShader(const BaseMaskGenerator &baseGenerator, int runtimeMode);
+        int UploadStrokes(const std::vector<MaskStroke> &strokes, const MaskStroke *activeStroke);
 
         tf3d::data::ApplicationState *m_AppState = nullptr;
         bool m_AllowNegativeValues               = false;
-        std::optional<tf3d::base::ComputeShader> m_Shader;
+        std::unordered_map<int, std::shared_ptr<tf3d::base::ComputeShader>> m_Shaders; 
         std::optional<tf3d::base::ComputeShader> m_CopyShader;
         std::optional<tf3d::base::ComputeShader> m_SignedPreviewShader;
         std::shared_ptr<tf3d::base::ShaderStorageBuffer> m_StrokeSettingsBuffer;
         std::shared_ptr<tf3d::base::ShaderStorageBuffer> m_StrokeRangesBuffer;
         std::shared_ptr<tf3d::base::ShaderStorageBuffer> m_StrokePointsBuffer;
-        bool m_StrokeDataValid = false;
+        std::shared_ptr<tf3d::base::ShaderStorageBuffer> m_StrokeBoxesBuffer;
     };
 
 } // namespace tf3d::generators

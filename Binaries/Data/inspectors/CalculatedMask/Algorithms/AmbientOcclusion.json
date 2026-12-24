@@ -1,7 +1,7 @@
 {
   "Name": "AmbientOcclusion",
   "Label": "Ambient occlusion / cavity",
-  "Description": "Selects depressions using a local cavity approximation.",
+  "Description": "Selects gullies, pits and basins that lie below their surroundings, across several sizes.",
   "Params": [
     {
       "$include": "../Parameters/Common/Range.json"
@@ -14,14 +14,14 @@
     },
     {
       "Name": "SampleRadius",
-      "Default": 2
+      "Default": 4
     },
     {
       "Name": "Range",
       "Type": "Vector2",
       "Default": [
         0.15,
-        0.8
+        1
       ],
       "Constraints": [
         0,

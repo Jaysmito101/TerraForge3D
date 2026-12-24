@@ -3,15 +3,39 @@
 #include "Data/ApplicationState.h"
 #include "Data/ResourceManager.h"
 #include "Generators/Masks/BaseMaskGenerator.h"
+#include "Profiler.h"
 #include "Utils/Utils.h"
 
 #include <glm/common.hpp>
 
+#include <algorithm>
+#include <mutex>
+
 namespace tf3d::generators
 {
 
+    namespace
+    {
+        std::shared_ptr<tf3d::base::ComputeShader> AcquireMaskShader(tf3d::data::ApplicationState &appState,
+                                                                     const std::string &source)
+        {
+            static std::mutex mutex;
+            static std::unordered_map<std::string, std::weak_ptr<tf3d::base::ComputeShader>> shaders;
+
+            const std::scoped_lock lock(mutex);
+            if (auto shader = shaders[source].lock())
+                return shader;
+
+            auto compiled = appState.resourceManager->GetComputeShader("MaskRasterizer", source);
+            if (!compiled.has_value())
+                return nullptr;
+            auto shader     = std::make_shared<tf3d::base::ComputeShader>(std::move(*compiled));
+            shaders[source] = shader;
+            return shader;
+        }
+    } // namespace
+
     MaskRasterizer::MaskRasterizer(tf3d::data::ApplicationState *appState,
-                                   const BaseMaskGenerator &baseGenerator,
                                    bool allowNegativeValues)
         : m_AppState(appState),
           m_AllowNegativeValues(allowNegativeValues)
@@ -22,31 +46,45 @@ namespace tf3d::generators
         m_StrokeSettingsBuffer = std::make_shared<ShaderStorageBuffer>();
         m_StrokeRangesBuffer   = std::make_shared<ShaderStorageBuffer>();
         m_StrokePointsBuffer   = std::make_shared<ShaderStorageBuffer>();
+        m_StrokeBoxesBuffer    = std::make_shared<ShaderStorageBuffer>();
         m_CopyShader           = m_AppState->resourceManager->LoadComputeShader("generation/utils/mask_copy");
         if (m_AllowNegativeValues) {
             m_SignedPreviewShader = m_AppState->resourceManager->LoadComputeShader("generation/utils/mask_visualize");
         }
-
-        if (!baseGenerator.GetShaderSource().empty()) {
-            std::string shaderSource = baseGenerator.GetShaderSource();
-            const std::string format = m_AllowNegativeValues ? "r16f" : "r16";
-            if (!utils::ReplaceAll(shaderSource, "TF3D_MASK_FORMAT", format)) {
-                TF3D_LOG_ERROR("Mask rasterizer shader is missing the mask format marker.");
-            } else {
-                m_Shader = m_AppState->resourceManager->GetComputeShader("MaskRasterizer", shaderSource);
-            }
-            if (!m_Shader.has_value())
-                TF3D_LOG_ERROR("Mask rasterizer shader compilation failed; mask rendering is unavailable.");
-        } else {
-            TF3D_LOG_ERROR("Mask rasterizer could not be created because the base mask shader source is empty.");
-        }
     }
 
-    void MaskRasterizer::UploadStrokes(const std::vector<MaskStroke> &strokes, const MaskStroke *activeStroke)
+    tf3d::base::ComputeShader *MaskRasterizer::GetShader(const BaseMaskGenerator &baseGenerator, int runtimeMode)
+    {
+        const auto [entry, isNew] = m_Shaders.try_emplace(runtimeMode);
+        if (isNew && m_AppState != nullptr) {
+            std::string source = baseGenerator.BuildShaderSource(runtimeMode, m_AllowNegativeValues ? "r16f" : "r16");
+            if (!source.empty()) {
+                utils::ReplaceAll(source, "TF3D_STROKE_BOX_SEGMENTS", std::to_string(kStrokeBoxSegments));
+                entry->second = AcquireMaskShader(*m_AppState, source);
+            }
+            if (entry->second == nullptr)
+                TF3D_LOG_ERROR("Mask shader for mode {} is unavailable; the mask cannot be rendered.", runtimeMode);
+        }
+        return entry->second.get();
+    }
+
+    int MaskRasterizer::UploadStrokes(const std::vector<MaskStroke> &strokes, const MaskStroke *activeStroke)
     {
         std::vector<glm::vec4> settings;
         std::vector<glm::ivec4> ranges;
         std::vector<glm::vec4> points;
+        std::vector<glm::vec4> boxes;
+
+        const auto appendBox = [&](const MaskStroke &stroke, size_t first, size_t last) {
+            glm::vec2 lowest(stroke.points[first].x, stroke.points[first].y);
+            glm::vec2 highest = lowest;
+            for (size_t index = first + 1; index <= last; ++index) {
+                const glm::vec2 point(stroke.points[index].x, stroke.points[index].y);
+                lowest  = glm::min(lowest, point);
+                highest = glm::max(highest, point);
+            }
+            boxes.emplace_back(lowest, highest);
+        };
 
         const auto appendStroke = [&](const MaskStroke &stroke) {
             if (stroke.points.empty()) {
@@ -56,7 +94,18 @@ namespace tf3d::generators
                                   stroke.size,
                                   stroke.falloff,
                                   static_cast<float>(static_cast<int>(stroke.mode)));
-            ranges.emplace_back(static_cast<int>(points.size()), static_cast<int>(stroke.points.size()), 0, 0);
+
+            const size_t firstBox  = boxes.size();
+            const size_t lastPoint = stroke.points.size() - 1;
+            appendBox(stroke, 0, lastPoint);
+            for (size_t first = 0; first < lastPoint; first += kStrokeBoxSegments) {
+                appendBox(stroke, first, std::min(first + kStrokeBoxSegments, lastPoint));
+            }
+
+            ranges.emplace_back(static_cast<int>(points.size()),
+                                static_cast<int>(stroke.points.size()),
+                                static_cast<int>(firstBox),
+                                static_cast<int>(boxes.size() - firstBox));
             for (const auto &point : stroke.points) {
                 points.emplace_back(point.x, point.y, 0.0f, 0.0f);
             }
@@ -70,70 +119,17 @@ namespace tf3d::generators
             appendStroke(*activeStroke);
         }
 
-        const glm::vec4 emptySettings(0.0f);
-        const glm::ivec4 emptyRange(0);
-        const glm::vec4 emptyPoint(0.0f);
-        m_StrokeSettingsBuffer->SetData(settings.empty() ? (void *)&emptySettings : (void *)settings.data(),
-                                        static_cast<unsigned int>((settings.empty() ? 1 : settings.size()) * sizeof(glm::vec4)));
-        m_StrokeRangesBuffer->SetData(ranges.empty() ? (void *)&emptyRange : (void *)ranges.data(),
-                                      static_cast<unsigned int>((ranges.empty() ? 1 : ranges.size()) * sizeof(glm::ivec4)));
-        m_StrokePointsBuffer->SetData(points.empty() ? (void *)&emptyPoint : (void *)points.data(),
-                                      static_cast<unsigned int>((points.empty() ? 1 : points.size()) * sizeof(glm::vec4)));
-        m_StrokeDataValid = true;
-    }
-
-    bool MaskRasterizer::Dispatch(GeneratorData *sourceData,
-                                  const GenerationContext *context,
-                                  const BaseMaskGenerator &baseGenerator,
-                                  const BaseMaskGenerator::State &baseState,
-                                  GeneratorTexture *destination,
-                                  GeneratorTexture *baseTexture,
-                                  int strokeCount,
-                                  DispatchInput input)
-    {
-        if (destination == nullptr || context == nullptr || !m_Shader.has_value()) {
-            return false;
-        }
-
-        const bool hasBase       = baseState.runtimeMode >= 0;
-        const bool useCachedBase = input == DispatchInput::CachedBaseTexture;
-        if (hasBase && input == DispatchInput::SourceTerrain && sourceData == nullptr) {
-            return false;
-        }
-
-        if (!m_StrokeDataValid) {
-            return false;
-        }
-
-        if (hasBase && input == DispatchInput::SourceTerrain) {
-            sourceData->BindAsTexture(0);
-        }
-        destination->BindForCompute(1);
-        if (useCachedBase) {
-            if (baseTexture == nullptr) {
-                return false;
-            }
-            baseTexture->Bind(5);
-        }
-
-        m_StrokeSettingsBuffer->Bind(2);
-        m_StrokeRangesBuffer->Bind(3);
-        m_StrokePointsBuffer->Bind(4);
-
-        m_Shader->Bind();
-        baseGenerator.ApplyToShader(baseState, *m_Shader);
-        m_Shader->SetUniform1i("u_Resolution", destination->GetWidth());
-        m_Shader->SetUniform1i("u_AllowNegativeValues", m_AllowNegativeValues ? 1 : 0);
-        m_Shader->SetUniform1i("u_UseCachedBase", useCachedBase ? 1 : 0);
-        m_Shader->SetUniform1i("u_BaseMask", 5);
-        m_Shader->SetUniform1i("u_StrokeCount", strokeCount);
-        m_Shader->SetUniform1f("u_TileSize", context->tileSize);
-
-        const auto workgroupSize = std::max(context->gpuWorkgroupSize, 1);
-        const auto dispatchSize  = (destination->GetWidth() + workgroupSize - 1) / workgroupSize;
-        m_Shader->Dispatch(dispatchSize, dispatchSize, 1);
-        m_Shader->SetMemoryBarrier();
-        return true;
+        const int strokeCount = static_cast<int>(settings.size());
+        const auto upload     = [](ShaderStorageBuffer &buffer, auto &values) {
+            if (values.empty())
+                values.emplace_back(0);
+            buffer.SetData(values.data(), static_cast<unsigned int>(values.size() * sizeof(values[0])));
+        };
+        upload(*m_StrokeSettingsBuffer, settings);
+        upload(*m_StrokeRangesBuffer, ranges);
+        upload(*m_StrokePointsBuffer, points);
+        upload(*m_StrokeBoxesBuffer, boxes);
+        return strokeCount;
     }
 
     bool MaskRasterizer::Render(GeneratorData *sourceData,
@@ -142,89 +138,53 @@ namespace tf3d::generators
                                 const BaseMaskGenerator::State &baseState,
                                 const std::vector<MaskStroke> &strokes,
                                 const MaskStroke *activeStroke,
-                                GeneratorTexture *destination,
-                                GeneratorTexture *baseTexture,
-                                bool rebuildBase)
+                                GeneratorTexture *destination)
     {
         if (destination == nullptr || context == nullptr || destination->GetWidth() <= 0) {
             return false;
         }
 
-        UploadStrokes(strokes, activeStroke);
-
-        int strokeCount = 0;
-        for (const auto &stroke : strokes) {
-            strokeCount += !stroke.points.empty();
+        const bool hasBase = baseState.runtimeMode >= 0;
+        if (hasBase && (sourceData == nullptr || !baseGenerator.IsAvailable())) {
+            return false;
         }
 
-        if (activeStroke != nullptr && !activeStroke->points.empty()) {
-            strokeCount += 1;
+        auto *shader = GetShader(baseGenerator, baseState.runtimeMode);
+        if (shader == nullptr) {
+            return false;
         }
 
-        const bool hasBase                 = baseState.runtimeMode >= 0;
-        GeneratorTexture *inputBaseTexture = nullptr;
-        DispatchInput input                = DispatchInput::SourceTerrain;
+        const int strokeCount = UploadStrokes(strokes, activeStroke);
         if (hasBase) {
-            if (!baseGenerator.IsAvailable() || baseTexture == nullptr ||
-                baseTexture->GetWidth() != destination->GetWidth()) {
-                return false;
-            }
-
-            if (rebuildBase) {
-                if (sourceData == nullptr) {
-                    return false;
-                }
+            if (baseGenerator.UsesTerrainMips(baseState.runtimeMode)) {
                 sourceData->GenerateMipmaps();
-                if (!Dispatch(sourceData,
-                              context,
-                              baseGenerator,
-                              baseState,
-                              baseTexture,
-                              nullptr,
-                              0,
-                              DispatchInput::SourceTerrain)) {
-                    return false;
-                }
             }
-
-            inputBaseTexture = baseTexture;
-            input            = DispatchInput::CachedBaseTexture;
+            sourceData->BindAsTexture(0);
         }
 
-        bool rendered = false;
-        if (hasBase && strokeCount == 0 && inputBaseTexture != nullptr) {
-            const int32_t resolution = destination->GetWidth();
-            glCopyImageSubData(inputBaseTexture->GetRendererID(),
-                               GL_TEXTURE_2D,
-                               0,
-                               0,
-                               0,
-                               0,
-                               destination->GetRendererID(),
-                               GL_TEXTURE_2D,
-                               0,
-                               0,
-                               0,
-                               0,
-                               resolution,
-                               resolution,
-                               1);
-            glMemoryBarrier(GL_TEXTURE_UPDATE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
-            rendered = true;
-        } else {
-            rendered = Dispatch(sourceData,
-                                context,
-                                baseGenerator,
-                                baseState,
-                                destination,
-                                inputBaseTexture,
-                                strokeCount,
-                                input);
+        {
+            TF3D_PROFILE_GPU_SCOPE("generation/mask/gpu");
+            destination->BindForCompute(1);
+            m_StrokeSettingsBuffer->Bind(2);
+            m_StrokeRangesBuffer->Bind(3);
+            m_StrokePointsBuffer->Bind(4);
+            m_StrokeBoxesBuffer->Bind(5);
+
+            shader->Bind();
+            baseGenerator.ApplyToShader(baseState, *shader);
+            shader->SetUniform1i("u_Resolution", destination->GetWidth());
+            shader->SetUniform1i("u_AllowNegativeValues", m_AllowNegativeValues ? 1 : 0);
+            shader->SetUniform1i("u_StrokeCount", strokeCount);
+            shader->SetUniform1f("u_TileSize", context->tileSize);
+
+            const auto workgroupSize = std::max(context->gpuWorkgroupSize, 1);
+            const auto dispatchSize  = (destination->GetWidth() + workgroupSize - 1) / workgroupSize;
+            shader->Dispatch(dispatchSize, dispatchSize, 1);
+            shader->SetMemoryBarrier();
         }
-        if (rendered) {
-            destination->GenerateMipmaps();
-        }
-        return rendered;
+
+        destination->GenerateMipmaps();
+        return true;
     }
 
     GeneratorTexture *MaskRasterizer::GetPreviewTexture(GeneratorTexture *sourceTexture,

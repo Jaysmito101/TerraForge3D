@@ -2,11 +2,11 @@
   {
     "Name": "SampleRadius",
     "Type": "Float",
-    "Default": 3,
+    "Default": 4,
     "Widget": "Slider",
     "Constraints": [
       0.125,
-      8
+      64
     ],
     "Label": "Terrain sample radius (1K reference)",
     "Description": "Sets the world-space footprint in pixels at a 1024 map resolution.",

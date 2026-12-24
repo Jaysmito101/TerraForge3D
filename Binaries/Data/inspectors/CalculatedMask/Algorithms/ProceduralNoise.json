@@ -45,6 +45,7 @@
     }
   ],
   "CustomData": {
-    "Shader": "masks/calculated_mask/procedural_noise.glsl"
+    "Shader": "masks/calculated_mask/procedural_noise.glsl",
+    "UsesTerrainMips": false
   }
 }
