@@ -8,7 +8,7 @@
     "Shaders": {
       "Phases": {
         "Blur": "generation/filters/denoise/gaussian_smooth/blur",
-        "Merge": "generation/filters/denoise/gaussian_smooth/merge"
+        "Merge": "generation/filters/common/merge"
       }
     },
     "Resources": {
