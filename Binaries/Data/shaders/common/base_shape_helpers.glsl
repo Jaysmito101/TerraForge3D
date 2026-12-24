@@ -5,6 +5,16 @@ float tf3d_shape_positive(float value, float minimumValue)
 	return max(abs(value), minimumValue);
 }
 
+float tf3d_shape_seed_offset(int seed)
+{
+	const int LIMIT = 512;
+	if (abs(seed) <= LIMIT) {
+		return float(seed);
+	}
+	uint value = uint(seed) * 2654435769u;
+	return float((value ^ (value >> 15u)) % 65536u) / 128.0 + 0.37;
+}
+
 float tf3d_shape_smoothstep(float edge0, float edge1, float value)
 {
 	float edgeDistance = abs(edge1 - edge0);
@@ -15,6 +25,19 @@ float tf3d_shape_smoothstep(float edge0, float edge1, float value)
 	float high = max(edge0, edge1);
 	float transition = smoothstep(low, high, value);
 	return edge0 < edge1 ? transition : 1.0 - transition;
+}
+
+float tf3d_shape_smootherstep(float edge0, float edge1, float value)
+{
+	float t = clamp((value - edge0) / max(edge1 - edge0, TF3D_SHAPE_EPSILON), 0.0, 1.0);
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+float tf3d_shape_smin_cubic(float a, float b, float blend)
+{
+	float k = max(abs(blend), TF3D_SHAPE_EPSILON);
+	float h = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - h * h * h * k / 6.0;
 }
 
 float tf3d_shape_smin(float a, float b, float blend)
