@@ -1,8 +1,7 @@
 #pragma once
 
 #include "Generators/Filters/BiomeFilter.h"
-#include "Generators/Filters/Solver/DrainageSolver.h"
-#include "Generators/Filters/Solver/SolverDispatchQueue.h"
+#include "Generators/Filters/Solver/SolverPlan.h"
 #include "Generators/Filters/Solver/SolverTexturePool.h"
 #include "Generators/GenerationContext.h"
 #include "Generators/GeneratorDataStatistics.h"
@@ -46,7 +45,7 @@ namespace tf3d::generators
     private:
         data::ApplicationState *m_AppState = nullptr;
         SolverTexturePool m_Pool;
-        DrainageSolver m_Drainage;
+        SolverShaderCache m_Shaders;
     };
 
 } // namespace tf3d::generators
