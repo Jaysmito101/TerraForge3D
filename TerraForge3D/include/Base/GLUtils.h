@@ -3,6 +3,7 @@
 #include <glad/gl.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace tf3d::base
 {
@@ -12,6 +13,9 @@ namespace tf3d::base
                              int32_t levels = 1, int32_t wrap = GL_CLAMP_TO_EDGE);
 
     uint32_t CreateFramebuffer(uint32_t colorTexture, uint32_t depthTexture = 0);
+
+    std::vector<uint8_t> ReadFramebufferRGB8(uint32_t framebuffer, int32_t width, int32_t height,
+                                             bool flipVertically = true);
 
     void DispatchOver(int32_t width, int32_t height, int32_t groupSize = 8, int32_t groupsZ = 1);
 } // namespace tf3d::base

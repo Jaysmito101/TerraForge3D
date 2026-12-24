@@ -2,6 +2,8 @@
 
 #include "Profiler.h"
 
+#include <algorithm>
+
 namespace tf3d::base
 {
     int32_t GetMipLevelCount(int32_t size)
@@ -40,6 +42,35 @@ namespace tf3d::base
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return framebuffer;
+    }
+
+    std::vector<uint8_t> ReadFramebufferRGB8(uint32_t framebuffer, int32_t width, int32_t height, bool flipVertically)
+    {
+        if (width <= 0 || height <= 0)
+            return {};
+
+        const size_t rowSize = static_cast<size_t>(width) * 3;
+        std::vector<uint8_t> pixels(rowSize * static_cast<size_t>(height));
+
+        GLint previousFramebuffer   = 0;
+        GLint previousPackAlignment = 4;
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previousFramebuffer);
+        glGetIntegerv(GL_PACK_ALIGNMENT, &previousPackAlignment);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+        glPixelStorei(GL_PACK_ALIGNMENT, previousPackAlignment);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, previousFramebuffer);
+
+        if (flipVertically) {
+            for (int32_t row = 0; row < height / 2; ++row) {
+                const auto top    = pixels.begin() + row * rowSize;
+                const auto bottom = pixels.begin() + (height - row - 1) * rowSize;
+                std::swap_ranges(top, top + rowSize, bottom);
+            }
+        }
+        return pixels;
     }
 
     void DispatchOver(int32_t width, int32_t height, int32_t groupSize, int32_t groupsZ)
