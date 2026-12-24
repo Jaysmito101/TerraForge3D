@@ -5,11 +5,6 @@ layout(TF3D_FIELD_FORMAT, binding = 2) writeonly uniform image2D OutputData;
 
 uniform int u_Resolution;
 
-uint indexOf(ivec2 coordinate)
-{
-	return uint(coordinate.y * u_Resolution + coordinate.x);
-}
-
 float sampleInput(ivec2 coordinate)
 {
 	coordinate = clamp(coordinate, ivec2(0), ivec2(u_Resolution - 1));

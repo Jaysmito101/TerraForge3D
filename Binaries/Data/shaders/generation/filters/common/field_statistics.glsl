@@ -1,3 +1,5 @@
+#include "common/math.glsl"
+
 const uint TF3D_FIELD_STATISTICS_HISTOGRAM_START = 2u;
 const uint TF3D_FIELD_STATISTICS_PERCENTILE_START = 258u;
 const uint TF3D_FIELD_STATISTICS_REQUESTED_PERCENTILE = 265u;
@@ -9,20 +11,14 @@ layout(std430, binding = 4) readonly buffer FieldStatisticsBuffer
 
 uniform bool u_HasFieldHistogram;
 
-float tf3dStatisticsOrderedUintToFloat(uint value)
-{
-	uint bits = (value & 0x80000000u) != 0u ? value ^ 0x80000000u : ~value;
-	return uintBitsToFloat(bits);
-}
-
 float tf3dFieldMinimum()
 {
-	return tf3dStatisticsOrderedUintToFloat(tf3dFieldStatistics[0]);
+	return tf3d_ordered_uint_to_float(tf3dFieldStatistics[0]);
 }
 
 float tf3dFieldMaximum()
 {
-	return tf3dStatisticsOrderedUintToFloat(tf3dFieldStatistics[1]);
+	return tf3d_ordered_uint_to_float(tf3dFieldStatistics[1]);
 }
 
 float tf3dFieldFullRange()

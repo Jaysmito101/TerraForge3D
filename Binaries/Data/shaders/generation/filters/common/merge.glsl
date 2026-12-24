@@ -21,7 +21,6 @@ void main()
 	ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
 	if (coordinate.x >= u_Resolution || coordinate.y >= u_Resolution) return;
 
-	uint index = indexOf(coordinate);
 	float inputValue = imageLoad(InputData, coordinate).r;
 	float operationValue = imageLoad(OperationData, coordinate).r;
 	if (u_InvalidOperationThreshold > 0.0 && abs(operationValue) >= u_InvalidOperationThreshold)
