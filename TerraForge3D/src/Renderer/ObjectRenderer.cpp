@@ -1,9 +1,12 @@
 #include "Renderer/ObjectRenderer.h"
+
+#include "Base/GLUtils.h"
 #include "Data/ApplicationState.h"
 #include "Profiler.h"
 #include "Utils/Utils.h"
 
 #include <algorithm>
+#include <cmath>
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -38,16 +41,14 @@ namespace tf3d::renderer
         if (slopeTexture && hasSlopeTexture) {
             slopeTexture->Bind(5);
         } else {
-            glActiveTexture(GL_TEXTURE5);
-            glBindTexture(GL_TEXTURE_2D, 0);
+            base::BindTexture(5, GL_TEXTURE_2D, 0);
         }
         auto *terrainSelfShadow         = m_AppState->rendererManager->GetTerrainSelfShadow();
         const bool hasTerrainSelfShadow = terrainSelfShadow != nullptr && terrainSelfShadow->IsReady();
         if (hasTerrainSelfShadow) {
             terrainSelfShadow->Bind(6);
         } else {
-            glActiveTexture(GL_TEXTURE6);
-            glBindTexture(GL_TEXTURE_2D, 0);
+            base::BindTexture(6, GL_TEXTURE_2D, 0);
         }
         m_Shader->SetUniform1i("u_TerrainSelfShadow", 6);
         m_Shader->SetUniform1i("u_HasTerrainSelfShadow", hasTerrainSelfShadow ? 1 : 0);
@@ -56,8 +57,7 @@ namespace tf3d::renderer
         if (hasHeightfieldAmbient) {
             heightfieldAmbient->Bind(8);
         } else {
-            glActiveTexture(GL_TEXTURE8);
-            glBindTexture(GL_TEXTURE_2D, 0);
+            base::BindTexture(8, GL_TEXTURE_2D, 0);
         }
         m_Shader->SetUniform1i("u_TerrainAmbient", 8);
         m_Shader->SetUniform1i("u_HasTerrainAmbient", hasHeightfieldAmbient ? 1 : 0);
@@ -66,11 +66,29 @@ namespace tf3d::renderer
         if (hasHeightfieldGI) {
             heightfieldGI->Bind(9);
         } else {
-            glActiveTexture(GL_TEXTURE9);
-            glBindTexture(GL_TEXTURE_2D, 0);
+            base::BindTexture(9, GL_TEXTURE_2D, 0);
         }
         m_Shader->SetUniform1i("u_TerrainGI", 9);
         m_Shader->SetUniform1i("u_HasTerrainGI", hasHeightfieldGI ? 1 : 0);
+        auto *manager        = m_AppState->rendererManager;
+        auto *terrainCavity  = manager->GetTerrainCavityCache();
+        const auto material  = manager->GetTerrainMaterial();
+        const bool hasCavity = material.cavityEnabled && terrainCavity != nullptr && terrainCavity->IsReady();
+        if (hasCavity) {
+            terrainCavity->Bind(10);
+        } else {
+            base::BindTexture(10, GL_TEXTURE_2D, 0);
+        }
+        m_Shader->SetUniform1i("u_TerrainCavity", 10);
+        m_Shader->SetUniform1i("u_HasTerrainCavity", hasCavity ? 1 : 0);
+        m_Shader->SetUniform1f("u_CreaseDarkening", material.creaseDarkening);
+        m_Shader->SetUniform1f("u_RidgeBrightening", material.ridgeBrightening);
+        m_Shader->SetUniform3f("u_MaterialAlbedo", material.albedo);
+        m_Shader->SetUniform3f("u_SideAlbedo", material.sideAlbedo);
+        m_Shader->SetUniform1f("u_MaterialRoughness", material.roughness);
+        m_Shader->SetUniform1f("u_MaterialSpecular", material.specular);
+        m_Shader->SetUniform1f("u_Exposure", manager->GetPostProcessor()->GetExposure());
+        manager->GetSkyRenderer()->ApplyAtmosphere(*m_Shader, 11);
         m_Shader->SetUniform1i("u_SlopeTexture", 5);
         m_Shader->SetUniform1i("u_HasSlopeTexture", hasSlopeTexture ? 1 : 0);
         m_Shader->SetUniformMat4("u_ProjectionView", viewport->GetCamera().GetProjectionViewMatrix());
@@ -82,6 +100,7 @@ namespace tf3d::renderer
         m_Shader->SetUniform1i("u_ViewTerrainSelfShadow", m_ViewTerrainSelfShadow ? 1 : 0);
         m_Shader->SetUniform1i("u_ViewTerrainAmbient", m_ViewTerrainAmbient ? 1 : 0);
         m_Shader->SetUniform1i("u_ViewTerrainBentNormal", m_ViewTerrainBentNormal ? 1 : 0);
+        m_Shader->SetUniform1i("u_ViewTerrainCavity", m_ViewTerrainCavity ? 1 : 0);
         m_Shader->SetUniform1f("u_TileSize", m_AppState->mainMap.tileSize);
         m_Shader->SetUniform2f("u_TileOffset", m_AppState->mainMap.tileOffsetX,
                                m_AppState->mainMap.tileOffsetY);
@@ -93,6 +112,10 @@ namespace tf3d::renderer
         m_Shader->SetUniform1f("u_FieldMinimum", fieldMinimum);
         m_Shader->SetUniform1f("u_HeightOffset", isPlane ? -fieldMinimum + solidDepth : 0.0f);
         m_Shader->SetUniform1f("u_SolidDepth", solidDepth);
+        const auto *sea   = manager->GetSeaRenderer();
+        const bool hasSea = isPlane && sea != nullptr && sea->IsEnabled();
+        m_Shader->SetUniform1i("u_HasSea", hasSea ? 1 : 0);
+        m_Shader->SetUniform1f("u_SeaWorldHeight", hasSea ? sea->GetWorldSeaLevel() : 0.0f);
         TF3D_PROFILE_END(objectSetupProfile);
         {
             TF3D_PROFILE_SCOPE_DOMAIN("renderer/object/post-process", PerformanceMonitor::Domain::Renderer);
@@ -103,8 +126,7 @@ namespace tf3d::renderer
                 m_PostProcessShader->SetUniformMat4("u_ProjectionView", viewport->GetCamera().GetProjectionViewMatrix());
                 m_PostProcessShader->SetUniform3f("u_CameraPosition", viewport->GetCamera().GetPosition());
                 m_PostProcessShader->SetUniform2f("u_ViewportResolution", viewport->GetWidth(), viewport->GetHeight());
-                m_PostProcessShader->SetUniform3f("u_Color", 67.0f / 255.0f,
-                                                  88.0f / 255.0f, 114.0f / 255.0f);
+                m_PostProcessShader->SetUniform3f("u_Color", 0.25f, 0.27f, 0.30f);
                 auto *rendererLights      = m_AppState->rendererManager->GetRendererLights();
                 auto *skyRenderer         = m_AppState->rendererManager->GetSkyRenderer();
                 const bool enableSkyLight = rendererLights->IsSkyLightEnabled() && skyRenderer->IsSkyReady();
@@ -113,17 +135,23 @@ namespace tf3d::renderer
                 m_PostProcessShader->SetUniform3f("u_SunDirection", rendererLights->GetSunDirection());
                 m_PostProcessShader->SetUniform3f("u_SunColor", rendererLights->GetSunColor());
                 m_PostProcessShader->SetUniform1f("u_SunIntensity", rendererLights->GetSunIntensity());
+                m_PostProcessShader->SetUniform1f("u_BlockHalfExtent", std::abs(m_AppState->mainMap.tileSize));
+                const float edgeHeight = fieldStatistics.valid
+                                             ? std::max(fieldStatistics.percentiles[fieldStatistics.percentiles.size() / 2] - fieldMinimum, 0.0f)
+                                             : 0.0f;
+                m_PostProcessShader->SetUniform1f("u_BlockHeight", solidDepth + edgeHeight);
+                m_PostProcessShader->SetUniform1i("u_DisplayReferred", IsDataViewActive() ? 1 : 0);
+                manager->GetPostProcessor()->ApplyToneMapping(*m_PostProcessShader);
+                skyRenderer->ApplyAtmosphere(*m_PostProcessShader, 11);
 
-                glActiveTexture(GL_TEXTURE1);
-                glBindTexture(GL_TEXTURE_CUBE_MAP, enableSkyLight ? skyRenderer->GetIrradianceMap() : 0);
+                base::BindTexture(1, GL_TEXTURE_CUBE_MAP, enableSkyLight ? skyRenderer->GetIrradianceMap() : 0);
                 m_PostProcessShader->SetUniform1i("u_IrradianceMap", 1);
                 auto *planarShadowCache    = m_AppState->rendererManager->GetPlanarShadowCache();
                 const bool hasPlanarShadow = planarShadowCache != nullptr && planarShadowCache->IsReady();
                 if (hasPlanarShadow) {
                     planarShadowCache->Bind(7);
                 } else {
-                    glActiveTexture(GL_TEXTURE7);
-                    glBindTexture(GL_TEXTURE_2D, 0);
+                    base::BindTexture(7, GL_TEXTURE_2D, 0);
                 }
                 m_PostProcessShader->SetUniform1i("u_TerrainPlanarShadow", 7);
                 m_PostProcessShader->SetUniform1i("u_HasTerrainPlanarShadow", hasPlanarShadow ? 1 : 0);
@@ -160,8 +188,7 @@ namespace tf3d::renderer
             m_Shader->SetUniform1i("u_InvertMask", m_DrawBrushSettings->m_InvertMask ? 1 : 0);
 
             if (m_DrawBrushSettings->m_MaskTexture != -1) {
-                glActiveTexture(GL_TEXTURE4);
-                glBindTexture(GL_TEXTURE_2D, m_DrawBrushSettings->m_MaskTexture);
+                base::BindTexture(4, GL_TEXTURE_2D, m_DrawBrushSettings->m_MaskTexture);
                 m_Shader->SetUniform1i("u_MaskTexture", 4);
             }
         }
@@ -178,14 +205,11 @@ namespace tf3d::renderer
         m_Shader->SetUniform1f("u_SkyLightIntensity",
                                rendererLights->GetSkyLightIntensity());
 
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_CUBE_MAP, m_AppState->rendererManager->GetSkyRenderer()->IsSkyReady() ? m_AppState->rendererManager->GetSkyRenderer()->GetIrradianceMap() : 0);
+        base::BindTexture(1, GL_TEXTURE_CUBE_MAP, m_AppState->rendererManager->GetSkyRenderer()->IsSkyReady() ? m_AppState->rendererManager->GetSkyRenderer()->GetIrradianceMap() : 0);
         m_Shader->SetUniform1i("u_IrradianceMap", 1);
-        glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_CUBE_MAP, m_AppState->rendererManager->GetSkyRenderer()->IsSkyReady() ? m_AppState->rendererManager->GetSkyRenderer()->GetSpecularMap() : 0);
+        base::BindTexture(2, GL_TEXTURE_CUBE_MAP, m_AppState->rendererManager->GetSkyRenderer()->IsSkyReady() ? m_AppState->rendererManager->GetSkyRenderer()->GetSpecularMap() : 0);
         m_Shader->SetUniform1i("u_SpecularMap", 2);
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, m_AppState->rendererManager->GetSkyRenderer()->IsSkyReady() ? m_AppState->rendererManager->GetSkyRenderer()->GetBrdfLut() : 0);
+        base::BindTexture(3, GL_TEXTURE_2D, m_AppState->rendererManager->GetSkyRenderer()->IsSkyReady() ? m_AppState->rendererManager->GetSkyRenderer()->GetBrdfLut() : 0);
         m_Shader->SetUniform1i("u_BrdfLut", 3);
         TF3D_PROFILE_END(objectMaterialStateProfile);
 
@@ -209,6 +233,7 @@ namespace tf3d::renderer
         ImGui::Checkbox("View Terrain Self Shadow", &m_ViewTerrainSelfShadow);
         ImGui::Checkbox("View Terrain Ambient", &m_ViewTerrainAmbient);
         ImGui::Checkbox("View Terrain Bent Normal", &m_ViewTerrainBentNormal);
+        ImGui::Checkbox("View Terrain Cavity", &m_ViewTerrainCavity);
         if (ImGui::Button("Reload Shaders"))
             ReloadShaders();
     }

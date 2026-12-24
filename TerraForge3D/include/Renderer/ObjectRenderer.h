@@ -18,6 +18,12 @@ namespace tf3d::renderer
             m_DrawBrushSettings = settings;
         }
 
+        inline bool IsDataViewActive() const
+        {
+            return m_ViewNormals || m_ViewSlope || m_ViewTerrainSelfShadow ||
+                   m_ViewTerrainAmbient || m_ViewTerrainBentNormal || m_ViewTerrainCavity;
+        }
+
     private:
         virtual void ReloadShaders() override;
 
@@ -28,6 +34,7 @@ namespace tf3d::renderer
         bool m_ViewTerrainSelfShadow = false;
         bool m_ViewTerrainAmbient    = false;
         bool m_ViewTerrainBentNormal = false;
+        bool m_ViewTerrainCavity     = false;
         std::optional<base::GraphicsShader> m_PostProcessShader;
         uint32_t m_PostProcessVao              = 0;
         DrawBrushSettings *m_DrawBrushSettings = nullptr;

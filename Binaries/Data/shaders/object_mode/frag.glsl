@@ -20,15 +20,20 @@ uniform sampler2D u_TerrainAmbient;
 uniform bool u_HasTerrainAmbient;
 uniform sampler2D u_TerrainGI;
 uniform bool u_HasTerrainGI;
+uniform sampler2D u_TerrainCavity;
+uniform bool u_HasTerrainCavity;
+uniform float u_CreaseDarkening;
+uniform float u_RidgeBrightening;
 
-const float PI = 3.141592653589793;
-const float INV_PI = 0.3183098861837907;
 const float EPSILON = 0.0001;
 const float UV_DETERMINANT_EPSILON = 1e-12;
 
-const vec3 MATERIAL_ALBEDO = vec3(0.98, 0.96, 0.90);
-const float MATERIAL_METALLIC = 0.0;
-const float MATERIAL_ROUGHNESS = 0.58;
+uniform vec3 u_MaterialAlbedo;
+uniform vec3 u_SideAlbedo;
+uniform float u_MaterialRoughness;
+uniform float u_MaterialSpecular;
+uniform bool u_HasSea;
+uniform float u_SeaWorldHeight;
 
 uniform int u_Resolution;
 uniform float u_TileSize;
@@ -39,6 +44,8 @@ uniform bool u_ViewSlope;
 uniform bool u_ViewTerrainSelfShadow;
 uniform bool u_ViewTerrainAmbient;
 uniform bool u_ViewTerrainBentNormal;
+uniform bool u_ViewTerrainCavity;
+uniform float u_Exposure;
 
 uniform vec3 u_SunDirection;
 uniform vec3 u_SunColor;
@@ -58,13 +65,11 @@ uniform bool u_InvertMask;
 uniform bool u_SignedMask;
 uniform sampler2D u_MaskTexture;
 
-int PixelCoordToDataOffset(int x, int y)
-{
-	return y * u_Resolution + x;
-}
-
+#include "common/brdf.glsl"
+#include "common/color.glsl"
 #include "common/height_sampling.glsl"
 #include "common/heightfield_pyramid_sampling.glsl"
+#include "common/atmosphere.glsl"
 
 vec2 SampleTerrainGradient(vec2 texCoord)
 {
@@ -120,26 +125,7 @@ float CalculateSpecularRoughness(vec3 normal)
 	const float specularAAStrength = 0.35;
 	const float maxVarianceContribution = 0.20;
 	float varianceContribution = min(max(normalVariance, 0.0) * specularAAStrength, maxVarianceContribution);
-	return sqrt(clamp(MATERIAL_ROUGHNESS * MATERIAL_ROUGHNESS + varianceContribution, 0.0, 1.0));
-}
-
-float DistributionGGX(float nDotH, float roughness)
-{
-	float alpha = roughness * roughness;
-	float alphaSquared = alpha * alpha;
-	float denominator = nDotH * nDotH * (alphaSquared - 1.0) + 1.0;
-	return alphaSquared / max(PI * denominator * denominator, EPSILON);
-}
-
-float GeometrySchlickGGX(float nDotV, float roughness)
-{
-	float k = ((roughness + 1.0) * (roughness + 1.0)) * 0.125;
-	return nDotV / max(nDotV * (1.0 - k) + k, EPSILON);
-}
-
-float GeometrySmith(float nDotV, float nDotL, float roughness)
-{
-	return GeometrySchlickGGX(nDotV, roughness) * GeometrySchlickGGX(nDotL, roughness);
+	return sqrt(clamp(u_MaterialRoughness * u_MaterialRoughness + varianceContribution, 0.0, 1.0));
 }
 
 vec3 FresnelSchlick(float cosTheta, vec3 F0)
@@ -176,7 +162,13 @@ vec3 SampleTerrainGI()
 	return max(texture(u_TerrainGI, clamp(fragmentInput.texCoord.xy, vec2(0.0), vec2(1.0))).rgb, vec3(0.0));
 }
 
-vec3 EvaluateSun(vec3 N, vec3 V, vec3 albedo, float metallic, float roughness)
+float SampleTerrainCavity()
+{
+	if (!u_HasTerrainCavity || fragmentInput.texCoord.z > 0.5f) return 0.0;
+	return texture(u_TerrainCavity, clamp(fragmentInput.texCoord.xy, vec2(0.0), vec2(1.0))).r;
+}
+
+vec3 EvaluateSun(vec3 N, vec3 V, vec3 albedo, vec3 F0, float roughness)
 {
 	vec3 L = normalize(-u_SunDirection);
 	vec3 H = normalize(V + L);
@@ -186,29 +178,34 @@ vec3 EvaluateSun(vec3 N, vec3 V, vec3 albedo, float metallic, float roughness)
 	float vDotH = max(dot(V, H), 0.0);
 	if (nDotL <= 0.0 || nDotV <= 0.0) return vec3(0.0);
 
-	vec3 F0 = mix(vec3(0.04), albedo, metallic);
 	vec3 F = FresnelSchlick(vDotH, F0);
-	float D = DistributionGGX(nDotH, roughness);
-	float G = GeometrySmith(nDotV, nDotL, roughness);
+	float D = tf3d_ggx_distribution(nDotH, roughness);
+	float G = tf3d_smith_geometry(nDotV, nDotL, roughness);
 	vec3 specular = (D * G * F) / max(4.0 * nDotV * nDotL, EPSILON);
-	vec3 diffuse = (1.0 - F) * (1.0 - metallic) * albedo * INV_PI;
-	vec3 radiance = u_SunColor * u_SunIntensity;
+	vec3 diffuse = (1.0 - F) * albedo * TF3D_INV_PI;
+	vec3 radiance = u_SunColor * u_SunIntensity * TF3D_CloudShadow(fragmentInput.position);
 	return (diffuse + specular) * radiance * nDotL * SampleTerrainSelfShadow();
 }
 
-vec3 EvaluateImageBasedLighting(vec3 N, vec3 diffuseNormal, vec3 V, vec3 albedo, float metallic, float roughness, float ambientVisibility)
+float SpecularOcclusion(vec3 reflectionDirection, vec3 bentNormal, float ambientVisibility, float roughness)
+{
+	float visibleAngle = acos(sqrt(clamp(1.0 - ambientVisibility, 0.0, 1.0)));
+	float lobeAngle = mix(0.08, 0.95, roughness);
+	float separation = acos(clamp(dot(bentNormal, reflectionDirection), -1.0, 1.0));
+	return 1.0 - smoothstep(visibleAngle - lobeAngle, visibleAngle + lobeAngle, separation);
+}
+
+vec3 EvaluateImageBasedLighting(vec3 N, vec3 bentNormal, vec3 V, vec3 albedo, vec3 F0, float roughness, float ambientVisibility, vec3 bouncedIrradiance)
 {
 	if (!u_EnableSkyLight) return vec3(0.0);
 
 	float nDotV = max(dot(N, V), 0.0);
-	vec3 F0 = mix(vec3(0.04), albedo, metallic);
 	vec3 F = FresnelSchlickRoughness(nDotV, F0, roughness);
-	vec3 kS = F;
-	vec3 kD = (1.0 - kS) * (1.0 - metallic);
+	vec3 kD = 1.0 - F;
 
 	// The irradiance precompute stores the integrated incoming diffuse light.
-	vec3 irradiance = textureLod(u_IrradianceMap, diffuseNormal, 0.0).rgb * ambientVisibility;
-	vec3 diffuse = irradiance * albedo * kD * INV_PI;
+	vec3 irradiance = textureLod(u_IrradianceMap, bentNormal, 0.0).rgb * ambientVisibility;
+	vec3 diffuse = irradiance * albedo * kD * TF3D_INV_PI;
 
 	// The prefiltered cubemap contains the environment convolution for each
 	// roughness mip. The BRDF LUT supplies the view/Fresnel integration term.
@@ -216,19 +213,18 @@ vec3 EvaluateImageBasedLighting(vec3 N, vec3 diffuseNormal, vec3 V, vec3 albedo,
 	float maxSpecularLod = max(float(textureQueryLevels(u_SpecularMap) - 1), 0.0);
 	vec3 prefilteredEnvironment = textureLod(u_SpecularMap, reflectionDirection, roughness * maxSpecularLod).rgb;
 	vec2 brdf = texture(u_BrdfLut, vec2(nDotV, roughness)).rg;
-	vec3 specular = prefilteredEnvironment * (F * brdf.x + brdf.y);
-	return (diffuse + specular) * u_SkyLightIntensity;
+	vec3 specularScale = F * brdf.x + brdf.y;
+	// Reflections that miss the sky see the surrounding terrain instead.
+	float occlusion = SpecularOcclusion(reflectionDirection, bentNormal, ambientVisibility, roughness);
+	vec3 skyReflection = prefilteredEnvironment * specularScale * occlusion;
+	vec3 terrainReflection = bouncedIrradiance * TF3D_INV_PI * specularScale * (1.0 - occlusion);
+	return (diffuse + skyReflection) * u_SkyLightIntensity + terrainReflection;
 }
 
-// Narkowicz 2015, "ACES Filmic Tone Mapping Curve"
-vec3 ACESFilm(vec3 color)
+// Editor overlays are chosen as display colors, so undo exposure and encoding.
+vec3 OverlayToScene(vec3 displayColor)
 {
-	const float a = 2.51;
-	const float b = 0.03;
-	const float c = 2.43;
-	const float d = 0.59;
-	const float e = 0.14;
-	return clamp((color * (a * color + b)) / (color * (c * color + d) + e), 0.0, 1.0);
+	return tf3d_display_to_linear(displayColor) / max(u_Exposure, 0.0001);
 }
 
 void main()
@@ -267,14 +263,31 @@ void main()
 		return;
 	}
 	
-	float specularRoughness = CalculateSpecularRoughness(normal);
-	vec3 viewDirection = normalize(u_CameraPosition - fragmentInput.position);
-	vec3 color = EvaluateSun(normal, viewDirection, MATERIAL_ALBEDO, MATERIAL_METALLIC, specularRoughness);
-	color += EvaluateImageBasedLighting(normal, bentNormal, viewDirection, MATERIAL_ALBEDO, MATERIAL_METALLIC, specularRoughness, ambientVisibility);
-	color += SampleTerrainGI() * MATERIAL_ALBEDO * (1.0 - MATERIAL_METALLIC) * INV_PI;
+	float cavity = SampleTerrainCavity();
+	if (u_ViewTerrainCavity)
+	{
+		FragColor = vec4(vec3(cavity * 0.5 + 0.5), 1.0);
+		return;
+	}
 
-	color = ACESFilm(max(color, vec3(0.0)));
-	color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
+	float relief = 1.0 + max(cavity, 0.0) * u_RidgeBrightening - max(-cavity, 0.0) * u_CreaseDarkening;
+	vec3 baseAlbedo = fragmentInput.texCoord.z > 0.5 ? u_SideAlbedo : u_MaterialAlbedo;
+	vec3 albedo = clamp(baseAlbedo * relief, vec3(0.0), vec3(0.95));
+	vec3 F0 = vec3(0.08 * u_MaterialSpecular * min(relief, 1.0));
+	float specularRoughness = CalculateSpecularRoughness(normal);
+	if (u_HasSea && fragmentInput.texCoord.z <= 0.5)
+	{
+		// Ground at and just above the waterline is wet: darker and glossier.
+		float wetness = 1.0 - smoothstep(0.0, 0.012 * u_TileSize, fragmentInput.position.y - u_SeaWorldHeight);
+		albedo *= mix(vec3(1.0), vec3(0.62, 0.65, 0.68), wetness);
+		specularRoughness = mix(specularRoughness, max(specularRoughness * 0.55, 0.3), wetness);
+	}
+	vec3 bouncedIrradiance = SampleTerrainGI();
+	vec3 viewDirection = normalize(u_CameraPosition - fragmentInput.position);
+	vec3 color = EvaluateSun(normal, viewDirection, albedo, F0, specularRoughness);
+	color += EvaluateImageBasedLighting(normal, bentNormal, viewDirection, albedo, F0, specularRoughness, ambientVisibility, bouncedIrradiance);
+	color += bouncedIrradiance * albedo * TF3D_INV_PI;
+	color = TF3D_ApplyAtmosphere(color, u_CameraPosition, fragmentInput.position);
 
 	if (u_DrawMask && fragmentInput.texCoord.z <= 0.5f)
 	{
@@ -283,12 +296,12 @@ void main()
 		{
 			if (u_InvertMask) maskValue = -maskValue;
 			vec3 signedColor = maskValue < 0.0 ? vec3(0.08, 0.35, 1.0) : u_MaskColor;
-			color = mix(color, signedColor, clamp(abs(maskValue) * 0.65, 0.0, 1.0));
+			color = mix(color, OverlayToScene(signedColor), clamp(abs(maskValue) * 0.65, 0.0, 1.0));
 		}
 		else
 		{
 			if (u_InvertMask) maskValue = 1.0 - maskValue;
-			color = mix(color, u_MaskColor, clamp(maskValue * 0.65, 0.0, 1.0));
+			color = mix(color, OverlayToScene(u_MaskColor), clamp(maskValue * 0.65, 0.0, 1.0));
 		}
 	}
 
@@ -297,7 +310,7 @@ void main()
 		const vec3 brushColor = vec3(1.0, 0.0, 0.0);
 		float distanceVal = length(fragmentInput.texCoord.xy - u_BrushSettings0.xy);
 		float falloff = smoothstep(u_BrushSettings0.z * (1.0 - u_BrushSettings0.w), u_BrushSettings0.z, distanceVal);
-		color = mix(color, brushColor, (1.0 - falloff) * 0.75);
+		color = mix(color, OverlayToScene(brushColor), (1.0 - falloff) * 0.75);
 	}
 
 	FragColor = vec4(color, 1.0);
