@@ -61,25 +61,18 @@ vec2 evaluateDEM(vec2 uv)
 	return vec2(result, 1.0f); 
 }
 
-uint PixelCoordToDataOffset(uint x, uint y)
-{
-	return y * u_Resolution + x;
-}
-
 void main()
 {
 	if(u_Mode == 0) // clear map
 	{
 		uvec2 offsetv2 = gl_GlobalInvocationID.xy;
 		if (offsetv2.x >= uint(u_Resolution) || offsetv2.y >= uint(u_Resolution)) return;
-		uint offset = PixelCoordToDataOffset(offsetv2.x, offsetv2.y);
 		imageStore(DataTexture, ivec2(offsetv2), vec4(0.0f));
 	}
 	else if (u_Mode == 1) // the generation
 	{
 		uvec2 offsetv2 = uvec2(u_DispatchOffset) + gl_GlobalInvocationID.xy;
 		if (offsetv2.x >= uint(u_Resolution) || offsetv2.y >= uint(u_Resolution)) return;
-		uint offset = PixelCoordToDataOffset(offsetv2.x, offsetv2.y);
 		vec2 uv = (vec2(offsetv2) + vec2(0.5f)) / float(u_Resolution);
 		uv = vec2(uv.x, 1.0f - uv.y);
 		vec2 rData = evaluateDEM(uv);
