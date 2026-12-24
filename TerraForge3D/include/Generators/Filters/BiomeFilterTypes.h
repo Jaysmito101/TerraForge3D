@@ -10,6 +10,7 @@ namespace tf3d::generators
     enum class BiomeFilterImplementation {
         Unknown,
         PhaseChain,
+        FieldSolver,
     };
 
     enum class BiomeFilterMergeMode {
@@ -24,6 +25,9 @@ namespace tf3d::generators
     {
         if (value == "PhaseChain") {
             return BiomeFilterImplementation::PhaseChain;
+        }
+        if (value == "FieldSolver") {
+            return BiomeFilterImplementation::FieldSolver;
         }
         return BiomeFilterImplementation::Unknown;
     }
