@@ -1,0 +1,390 @@
+{
+  "Description": "Controls how the rendered light becomes the final image: exposure, tone mapping, color grading, bloom, vignette, edge blur, and grain.",
+  "ShowResetButton": true,
+  "Params": [
+    {
+      "Name": "Exposure",
+      "Type": "Float",
+      "Default": 1.1,
+      "Widget": "Slider",
+      "Constraints": [
+        -6.0,
+        6.0
+      ],
+      "Label": "Exposure",
+      "Description": "Brightness of the image in photographic stops. Each step of one doubles or halves the light."
+    },
+    {
+      "Name": "ToneMapper",
+      "Type": "Int",
+      "Default": 0,
+      "Widget": "Dropdown",
+      "Options": [
+        "AgX",
+        "ACES",
+        "None"
+      ],
+      "OptionValues": [
+        0,
+        1,
+        2
+      ],
+      "Label": "Tone Mapping",
+      "Description": "Curve that fits bright scene light into the display range. AgX keeps color and detail in highlights, ACES is punchier, and None clips."
+    },
+    {
+      "Name": "Contrast",
+      "Type": "Float",
+      "Default": 1.3,
+      "Widget": "Slider",
+      "Constraints": [
+        0.5,
+        2.0
+      ],
+      "Label": "Contrast",
+      "Description": "Strength of the S-curve around mid gray. One leaves the image unchanged."
+    },
+    {
+      "Name": "Saturation",
+      "Type": "Float",
+      "Default": 1.0,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        2.0
+      ],
+      "Label": "Saturation",
+      "Description": "Color strength of the final image. One leaves the image unchanged."
+    },
+    {
+      "Name": "Vignette",
+      "Type": "Float",
+      "Default": 0.4,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        1.0
+      ],
+      "Label": "Vignette",
+      "Description": "Darkening toward the corners of the image."
+    },
+    {
+      "Name": "EdgeBlur",
+      "Type": "Float",
+      "Default": 0.0,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        1.0
+      ],
+      "Label": "Edge Blur",
+      "Description": "Lens blur toward the edges of the image, which gives a miniature look."
+    },
+    {
+      "Name": "Grain",
+      "Type": "Float",
+      "Default": 0.0,
+      "Widget": "Slider",
+      "Constraints": [
+        0.0,
+        0.1
+      ],
+      "Label": "Film Grain",
+      "Description": "Fine static noise over the image."
+    }
+  ],
+  "Sections": [
+    {
+      "Name": "Tone",
+      "Label": "Tone",
+      "Description": "Brightness of the dark, middle, and bright parts of the image.",
+      "Collapsible": true,
+      "DefaultOpen": false,
+      "Params": [
+        {
+          "Name": "BlackPoint",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            0.0,
+            0.5
+          ],
+          "Label": "Black Point",
+          "Description": "Brightness that becomes pure black. Higher values deepen the shadows."
+        },
+        {
+          "Name": "WhitePoint",
+          "Type": "Float",
+          "Default": 1.0,
+          "Widget": "Slider",
+          "Constraints": [
+            0.5,
+            1.0
+          ],
+          "Label": "White Point",
+          "Description": "Brightness that becomes pure white. Lower values brighten the highlights."
+        },
+        {
+          "Name": "Midtones",
+          "Type": "Float",
+          "Default": 1.0,
+          "Widget": "Slider",
+          "Constraints": [
+            0.2,
+            3.0
+          ],
+          "Label": "Midtones",
+          "Description": "Brightness of the middle tones. Black and white stay in place, and one leaves the image unchanged."
+        },
+        {
+          "Name": "Shadows",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -1.0,
+            1.0
+          ],
+          "Label": "Shadows",
+          "Description": "Brighten or darken only the dark parts of the image."
+        },
+        {
+          "Name": "Highlights",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -1.0,
+            1.0
+          ],
+          "Label": "Highlights",
+          "Description": "Brighten or darken only the bright parts of the image."
+        }
+      ]
+    },
+    {
+      "Name": "Color",
+      "Label": "Color",
+      "Description": "White balance and overall color.",
+      "Collapsible": true,
+      "DefaultOpen": false,
+      "Params": [
+        {
+          "Name": "Temperature",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -1.0,
+            1.0
+          ],
+          "Label": "Temperature",
+          "Description": "Positive values warm the image and negative values cool it."
+        },
+        {
+          "Name": "Tint",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -1.0,
+            1.0
+          ],
+          "Label": "Tint",
+          "Description": "Positive values shift the image toward magenta and negative values toward green."
+        },
+        {
+          "Name": "HueShift",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -180.0,
+            180.0
+          ],
+          "Label": "Hue Shift",
+          "Description": "Turns every color around the color wheel, in degrees."
+        },
+        {
+          "Name": "Vibrance",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -1.0,
+            1.0
+          ],
+          "Label": "Vibrance",
+          "Description": "Color strength that mostly affects muted colors and protects vivid ones."
+        }
+      ]
+    },
+    {
+      "Name": "ColorBalance",
+      "Label": "Color Balance",
+      "Description": "Red, green, and blue adjustments for separate brightness ranges.",
+      "Collapsible": true,
+      "DefaultOpen": false,
+      "Params": [
+        {
+          "Name": "Lift",
+          "Type": "Vector3",
+          "Default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Widget": "Drag",
+          "Sensitivity": 0.005,
+          "Constraints": [
+            -0.5,
+            0.5
+          ],
+          "Label": "Lift",
+          "Description": "Red, green, and blue added to the shadows."
+        },
+        {
+          "Name": "Gamma",
+          "Type": "Vector3",
+          "Default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "Widget": "Drag",
+          "Sensitivity": 0.005,
+          "Constraints": [
+            0.2,
+            3.0
+          ],
+          "Label": "Gamma",
+          "Description": "Red, green, and blue brightness of the middle tones."
+        },
+        {
+          "Name": "Gain",
+          "Type": "Vector3",
+          "Default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "Widget": "Drag",
+          "Sensitivity": 0.005,
+          "Constraints": [
+            0.0,
+            2.0
+          ],
+          "Label": "Gain",
+          "Description": "Red, green, and blue scale of the highlights."
+        }
+      ]
+    },
+    {
+      "Name": "SplitToning",
+      "Label": "Split Toning",
+      "Description": "Tints shadows and highlights with different colors.",
+      "Collapsible": true,
+      "DefaultOpen": false,
+      "Params": [
+        {
+          "Name": "SplitStrength",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            0.0,
+            1.0
+          ],
+          "Label": "Strength",
+          "Description": "Strength of the tint. Zero leaves the image unchanged."
+        },
+        {
+          "Name": "ShadowTint",
+          "Type": "Vector3",
+          "Default": [
+            0.6,
+            0.8,
+            1.0
+          ],
+          "Widget": "Color",
+          "Label": "Shadow Tint",
+          "Description": "Color of the dark parts of the image."
+        },
+        {
+          "Name": "HighlightTint",
+          "Type": "Vector3",
+          "Default": [
+            1.0,
+            0.85,
+            0.65
+          ],
+          "Widget": "Color",
+          "Label": "Highlight Tint",
+          "Description": "Color of the bright parts of the image."
+        },
+        {
+          "Name": "SplitBalance",
+          "Type": "Float",
+          "Default": 0.0,
+          "Widget": "Slider",
+          "Constraints": [
+            -1.0,
+            1.0
+          ],
+          "Label": "Balance",
+          "Description": "Positive values give more of the image the highlight tint and negative values the shadow tint."
+        }
+      ]
+    },
+    {
+      "Name": "Bloom",
+      "Label": "Bloom",
+      "Description": "Soft glow around bright light.",
+      "Params": [
+        {
+          "Name": "BloomEnabled",
+          "SerializedName": "Enabled",
+          "Type": "Bool",
+          "Default": true,
+          "Widget": "Checkbox",
+          "Label": "Enable Bloom",
+          "Description": "Spread a small share of bright light into its surroundings."
+        },
+        {
+          "Name": "BloomIntensity",
+          "SerializedName": "Intensity",
+          "Type": "Float",
+          "Default": 0.04,
+          "Widget": "Slider",
+          "Constraints": [
+            0.0,
+            0.5
+          ],
+          "Label": "Bloom Intensity",
+          "Description": "Share of the light that is spread out. Small values look natural."
+        },
+        {
+          "Name": "BloomSpread",
+          "SerializedName": "Spread",
+          "Type": "Float",
+          "Default": 0.7,
+          "Widget": "Slider",
+          "Constraints": [
+            0.1,
+            0.95
+          ],
+          "Label": "Bloom Spread",
+          "Description": "Size of the glow. Higher values favor the wider blur levels."
+        }
+      ]
+    }
+  ],
+  "Buttons": [
+    {
+      "Action": "ReloadPostProcessShaders",
+      "Label": "Reload Image Shaders",
+      "Description": "Reload the resolve, bloom, and tone-mapping shaders after editing shader files."
+    }
+  ]
+}
