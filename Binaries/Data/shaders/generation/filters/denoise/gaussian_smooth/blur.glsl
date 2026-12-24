@@ -2,7 +2,7 @@
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
-#include "common.glsl"
+#include "../../common/field_common.glsl"
 
 uniform int u_Axis;
 uniform int u_Radius;
