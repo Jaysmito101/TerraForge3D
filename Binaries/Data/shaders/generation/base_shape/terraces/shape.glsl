@@ -2,38 +2,34 @@
 #include "common/base_shape_helpers.glsl"
 #include "common/base_shape_terrain_helpers.glsl"
 
-vec2 tf3d_terraces_rotate(vec2 value, float angle)
+float slopeSource(vec2 p, float density)
 {
-	float sine = sin(angle);
-	float cosine = cos(angle);
-	return mat2(cosine, -sine, sine, cosine) * value;
+	float hills = tf3d_shape_eroded_fbm(p, density, 5, 2.0f, 0.36f, 0.8f, tf3d_shape_seed(u_Seed, 1));
+	return 0.5f + 0.5f * hills / sqrt(0.22f + hills * hills) * 1.05f;
 }
 
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
 	float scale = tf3d_shape_positive(u_Scale, 0.001f);
-	float rotation = 3.14159265f * clamp(u_Rotation, -360.0f, 360.0f) / 180.0f;
-	vec2 offset = clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
-	vec2 seedOffset = vec2(float(u_Seed) * 0.173f, float(u_Seed) * 0.317f);
-	vec2 p = tf3d_terraces_rotate((uv * 2.0f - vec2(1.0f)) * scale + offset + seedOffset, rotation);
+	float frequency = 0.8f * tf3d_shape_positive(u_NoiseFrequency, 0.0001f) / 0.15f;
+	vec2 p = tf3d_shape_domain(uv, scale, u_Rotation, u_Offset) * frequency;
+	float density = 2.0f * scale * frequency;
+	p = tf3d_shape_user_warp(p, tf3d_shape_seed(u_Seed, 0));
 
-	int levels = clamp(u_Levels, 2, 32);
-	float persistence = 0.5f;
-	float source = 0.5f + 0.5f * tf3d_terrain_fbm2(p, 0.8f, 6, 2.0f, persistence);
-	float levelCoordinate = clamp(source, 0.0f, 1.0f) * float(levels);
-	float levelIndex = floor(levelCoordinate);
-	float levelPhase = fract(levelCoordinate);
-	float smoothness = clamp(u_Smoothness, 0.001f, 1.0f);
-	float transitionWidth = 0.5f * smoothness;
-	float transition = tf3d_shape_smoothstep(
-		0.5f - transitionWidth,
-		0.5f + transitionWidth,
-		levelPhase);
-	float terrace = (levelIndex + transition) / float(levels);
+	float levels = float(clamp(u_Levels, 2, 32));
+	float texel = density / float(u_Resolution);
+	float source = slopeSource(p, density);
+	vec2 change = vec2(slopeSource(p + vec2(texel, 0.0f), density), slopeSource(p + vec2(0.0f, texel), density)) - vec2(source);
 
-	float detail = tf3d_terrain_fbm2(p + vec2(23.0f, 11.0f), 2.2f, 4, 2.0f, 0.5f);
+	float detail = tf3d_shape_fbm(p * 3.0f, density * 3.0f, 8, 2.0f, 0.5f, tf3d_shape_seed(u_Seed, 2));
 	float noiseStrength = clamp(u_NoiseStrength, 0.0f, 1.0f);
-	terrace += detail * noiseStrength * 0.08f * (0.35f + 0.65f * smoothness);
-	return clamp(terrace, 0.0f, 1.0f) * clamp(u_Strength, 0.0f, 4.0f);
-}
+	float levelCoordinate = clamp(source, 0.0f, 1.0f) * levels + detail * noiseStrength * 0.6f;
 
+	float smoothness = clamp(u_Smoothness, 0.001f, 1.0f);
+	float riser = clamp(max(0.5f * smoothness, 1.5f * length(change) * levels), 0.002f, 0.5f);
+	float phase = fract(levelCoordinate);
+	float stepUp = tf3d_shape_smoothstep(0.5f - riser, 0.5f + riser, phase);
+	float terrace = (floor(levelCoordinate) + mix(stepUp, phase, 0.10f)) / levels;
+	terrace += detail * noiseStrength * 0.02f;
+	return clamp(terrace, -0.2f, 1.2f) * clamp(u_Strength, 0.0f, 4.0f);
+}
