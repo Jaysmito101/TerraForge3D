@@ -1,39 +1,13 @@
 #version 430 core
 
 #include "common/sampling.glsl"
+#include "common/brdf.glsl"
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
-const float PI = 3.141592653589793;
-const float EPSILON = 0.00001;
 const uint NumSamples = 512;
 
 layout(binding = 0, rg16f) restrict writeonly uniform image2D outputLut;
-
-float GeometrySchlickGGX(float nDotV, float roughness)
-{
-	float k = ((roughness + 1.0) * (roughness + 1.0)) * 0.125;
-	return nDotV / max(nDotV * (1.0 - k) + k, EPSILON);
-}
-
-float GeometrySmith(float nDotV, float nDotL, float roughness)
-{
-	return GeometrySchlickGGX(nDotV, roughness) * GeometrySchlickGGX(nDotL, roughness);
-}
-
-vec3 ImportanceSampleGGX(vec2 Xi, vec3 N, float roughness)
-{
-	float alpha = roughness * roughness;
-	float phi = 2.0 * PI * Xi.x;
-	float cosTheta = sqrt((1.0 - Xi.y) / (1.0 + (alpha * alpha - 1.0) * Xi.y));
-	float sinTheta = sqrt(max(0.0, 1.0 - cosTheta * cosTheta));
-	vec3 H = vec3(cos(phi) * sinTheta, sin(phi) * sinTheta, cosTheta);
-
-	vec3 up = abs(N.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-	vec3 tangent = normalize(cross(up, N));
-	vec3 bitangent = cross(N, tangent);
-	return normalize(tangent * H.x + bitangent * H.y + N * H.z);
-}
 
 vec2 IntegrateBRDF(float nDotV, float roughness)
 {
@@ -45,7 +19,7 @@ vec2 IntegrateBRDF(float nDotV, float roughness)
 	for (uint i = 0; i < NumSamples; ++i)
 	{
 		vec2 Xi = tf3d_sampleHammersley(i, NumSamples);
-		vec3 H = ImportanceSampleGGX(Xi, vec3(0.0, 0.0, 1.0), safeRoughness);
+		vec3 H = tf3d_sample_ggx(Xi, safeRoughness);
 		vec3 L = normalize(2.0 * dot(V, H) * H - V);
 
 		float nDotL = max(L.z, 0.0);
@@ -53,8 +27,8 @@ vec2 IntegrateBRDF(float nDotV, float roughness)
 		float vDotH = max(dot(V, H), 0.0);
 		if (nDotL > 0.0)
 		{
-			float G = GeometrySmith(nDotV, nDotL, safeRoughness);
-			float GVis = (G * vDotH) / max(nDotH * nDotV, EPSILON);
+			float G = tf3d_smith_geometry(nDotV, nDotL, safeRoughness);
+			float GVis = (G * vDotH) / max(nDotH * nDotV, TF3D_EPSILON);
 			float Fc = pow(1.0 - vDotH, 5.0);
 			A += (1.0 - Fc) * GVis;
 			B += Fc * GVis;

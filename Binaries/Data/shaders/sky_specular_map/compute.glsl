@@ -1,84 +1,19 @@
 #version 430 core
 
 #include "common/sampling.glsl"
+#include "common/color.glsl"
+#include "common/brdf.glsl"
+#include "common/cubemap.glsl"
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
-const float PI = 3.141592f;
-const float TwoPI = 2.0f * PI;
-const float Epsilon = 0.00001f;
-
-const uint NumSamples = 1024;
+uniform int u_SampleCount;
 const float MaxIblSampleLuminance = 32.0;
 
 layout(binding=0) uniform samplerCube inputTexture;
 layout(binding=1, rgba32f) restrict writeonly uniform imageCube outputTexture;
 
 layout(location=0) uniform float roughness;
-
-
-// Importance sample GGX normal distribution function for a fixed roughness value.
-// This returns normalized half-vector between Li & Lo.
-// For derivation see: http://blog.tobias-franke.eu/2014/03/30/notes_on_importance_sampling.html
-vec3 sampleGGX(float u1, float u2, float roughness)
-{
-	float alpha = roughness * roughness;
-
-	float cosTheta = sqrt((1.0 - u2) / (1.0 + (alpha*alpha - 1.0) * u2));
-	float sinTheta = sqrt(1.0 - cosTheta*cosTheta); // Trig. identity
-	float phi = TwoPI * u1;
-
-	// Convert to Cartesian upon return.
-	return vec3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
-}
-
-// GGX/Towbridge-Reitz normal distribution function.
-// Uses Disney's reparametrization of alpha = roughness^2.
-float ndfGGX(float cosLh, float roughness)
-{
-	float alpha   = roughness * roughness;
-	float alphaSq = alpha * alpha;
-
-	float denom = (cosLh * cosLh) * (alphaSq - 1.0) + 1.0;
-	return alphaSq / (PI * denom * denom);
-}
-
-// Calculate normalized sampling direction vector based on current fragment coordinates (gl_GlobalInvocationID.xyz).
-// This is essentially "inverse-sampling": we reconstruct what the sampling vector would be if we wanted it to "hit"
-// this particular fragment in a cubemap.
-// See: OpenGL core profile specs, section 8.13.
-vec3 getSamplingVector()
-{
-	vec2 st = (vec2(gl_GlobalInvocationID.xy) + vec2(0.5)) / vec2(imageSize(outputTexture));
-    vec2 uv = 2.0 * vec2(st.x, 1.0-st.y) - vec2(1.0);
-
-    vec3 ret;
-    // Sadly 'switch' doesn't seem to work, at least on NVIDIA.
-    if(gl_GlobalInvocationID.z == 0)      ret = vec3(1.0,  uv.y, -uv.x);
-    else if(gl_GlobalInvocationID.z == 1) ret = vec3(-1.0, uv.y,  uv.x);
-    else if(gl_GlobalInvocationID.z == 2) ret = vec3(uv.x, 1.0, -uv.y);
-    else if(gl_GlobalInvocationID.z == 3) ret = vec3(uv.x, -1.0, uv.y);
-    else if(gl_GlobalInvocationID.z == 4) ret = vec3(uv.x, uv.y, 1.0);
-    else if(gl_GlobalInvocationID.z == 5) ret = vec3(-uv.x, uv.y, -1.0);
-    return normalize(ret);
-}
-
-// Compute orthonormal basis for converting from tanget/shading space to world space.
-void computeBasisVectors(const vec3 N, out vec3 S, out vec3 T)
-{
-	// Branchless select non-degenerate T.
-	T = cross(N, vec3(0.0, 1.0, 0.0));
-	T = mix(cross(N, vec3(1.0, 0.0, 0.0)), T, step(Epsilon, dot(T, T)));
-
-	T = normalize(T);
-	S = normalize(cross(N, T));
-}
-
-// Convert point from tangent/shading space to world space.
-vec3 tangentToWorld(const vec3 v, const vec3 N, const vec3 S, const vec3 T)
-{
-	return S * v.x + T * v.y + N * v.z;
-}
 
 void main(void)
 {
@@ -91,24 +26,24 @@ void main(void)
 	// Solid angle associated with a single cubemap texel at zero mipmap level.
 	// This will come in handy for importance sampling below.
 	vec2 inputSize = vec2(textureSize(inputTexture, 0));
-	float wt = 4.0 * PI / (6 * inputSize.x * inputSize.y);
+	float wt = 4.0 * TF3D_PI / (6 * inputSize.x * inputSize.y);
 	
 	// Approximation: Assume zero viewing angle (isotropic reflections).
-	vec3 N = getSamplingVector();
+	vec3 N = tf3d_cube_direction(ivec3(gl_GlobalInvocationID), vec2(outputSize));
 	vec3 Lo = N;
 	
-	vec3 S, T;
-	computeBasisVectors(N, S, T);
+	mat3 frame = tf3d_tangentFrame(N);
 
 	vec3 color = vec3(0);
 	float weight = 0.0;
 	float filterRoughness = max(roughness, 0.04);
 
+	uint NumSamples = uint(u_SampleCount);
 	// Convolve environment map using GGX NDF importance sampling.
 	// Weight by cosine term since Epic claims it generally improves quality.
 	for(uint i=0; i<NumSamples; ++i) {
 		vec2 u = tf3d_sampleHammersley(i, NumSamples);
-		vec3 Lh = tangentToWorld(sampleGGX(u.x, u.y, filterRoughness), N, S, T);
+		vec3 Lh = frame * tf3d_sample_ggx(u, filterRoughness);
 
 		// Compute incident direction (Li) by reflecting viewing direction (Lo) around half-vector (Lh).
 		vec3 Li = 2.0 * dot(Lo, Lh) * Lh - Lo;
@@ -122,7 +57,7 @@ void main(void)
 
 			// GGX normal distribution function (D term) probability density function.
 			// Scaling by 1/4 is due to change of density in terms of Lh to Li (and since N=V, rest of the scaling factor cancels out).
-			float pdf = max(ndfGGX(cosLh, filterRoughness) * 0.25, Epsilon);
+			float pdf = max(tf3d_ggx_distribution(cosLh, filterRoughness) * 0.25, TF3D_EPSILON);
 
 			// Solid angle associated with this sample.
 			float ws = 1.0 / (NumSamples * pdf);
@@ -132,11 +67,11 @@ void main(void)
 			float mipLevel = clamp(0.5 * log2(ws / wt) + 1.0, 0.0, maxInputLod);
 
 			vec3 sampleRadiance = textureLod(inputTexture, Li, mipLevel).rgb;
-			color += tf3d_clampRadiance(sampleRadiance, MaxIblSampleLuminance) * cosLi;
+			color += tf3d_limit_luminance(sampleRadiance, MaxIblSampleLuminance) * cosLi;
 			weight += cosLi;
 		}
 	}
-	color /= max(weight, Epsilon);
+	color /= max(weight, TF3D_EPSILON);
 
 	imageStore(outputTexture, ivec3(gl_GlobalInvocationID), vec4(color, 1.0));
 }

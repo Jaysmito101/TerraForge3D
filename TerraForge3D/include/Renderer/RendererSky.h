@@ -1,14 +1,29 @@
 #pragma once
 
 #include "Base/Base.h"
+#include "Base/Texture2DStorage.h"
+#include "Base/TextureCubeStorage.h"
 #include "Exporters/Serializer.h"
 #include "Inspector/CustomInspector.h"
+#include "Renderer/CloudRenderer.h"
 #include "Renderer/RendererViewport.h"
 
 TF3D_FWD_DEC_CLASS(ApplicationState, tf3d::data)
+TF3D_FWD_DEC_CLASS(ShaderCore, tf3d::base)
+TF3D_FWD_DEC_CLASS(PostProcessor, tf3d::renderer)
+TF3D_FWD_DEC_CLASS(RendererLights, tf3d::renderer)
 
 namespace tf3d::renderer
 {
+    enum class SkyMode {
+        SkyMap = 0,
+        Physical
+    };
+
+    enum class SkyBackdrop {
+        Studio = 0,
+        Sky
+    };
 
     class RendererSky
     {
@@ -17,12 +32,18 @@ namespace tf3d::renderer
         ~RendererSky();
 
         void ShowSettings();
-        void Render(RendererViewport *viewport);
+        void Render(RendererViewport *viewport, const PostProcessor &postProcessor, bool displayReferred);
+
+        void Update(RendererLights &lights);
+        void SetAtmosphereView(const glm::vec3 &cameraPosition, float terrainWorldSize,
+                               float terrainMinimumHeight, float terrainMaximumHeight);
+        void ApplyAtmosphere(base::ShaderCore &shader, uint32_t textureSlot) const;
+        void RenderClouds(RendererViewport *viewport, const RendererLights &lights);
 
         inline exporters::SerializerNode Save() const
         {
             auto state = m_Inspector.SaveState();
-            state->Set("SkyReady", m_IsSkyReady);
+            state->Set("SkyReady", IsSkyReady());
             return state;
         }
 
@@ -35,28 +56,55 @@ namespace tf3d::renderer
             return m_Inspector.BuildSchema();
         }
 
-        inline int32_t GetIrradianceMap()
+        SkyMode GetMode() const;
+
+        inline int32_t GetIrradianceMap() const
         {
-            return m_IrradianceMapTextureID;
+            return static_cast<int32_t>(GetEnvironment().irradiance.GetRendererID());
         }
-        inline int32_t GetSpecularMap()
+        inline int32_t GetSpecularMap() const
         {
-            return m_SpecularMapTextureID;
+            return static_cast<int32_t>(GetEnvironment().specular.GetRendererID());
         }
-        inline int32_t GetBrdfLut()
+        inline int32_t GetBrdfLut() const
         {
-            return m_BrdfLutTextureID;
+            return static_cast<int32_t>(m_BrdfLutTexture.GetRendererID());
         }
-        inline int32_t GetSkyboxMap()
+        inline int32_t GetSkyboxMap() const
         {
-            return m_SkyboxTextureID;
+            return static_cast<int32_t>(GetEnvironment().radiance.GetRendererID());
         }
-        inline bool IsSkyReady()
+        inline bool IsSkyReady() const
         {
-            return m_IsSkyReady;
+            return GetEnvironment().ready;
+        }
+        inline uint64_t GetRevision() const
+        {
+            return m_Revision;
         }
 
     private:
+        struct EnvironmentMaps {
+            base::TextureCubeStorage radiance;
+            base::TextureCubeStorage irradiance;
+            base::TextureCubeStorage specular;
+            bool ready = false;
+        };
+
+        inline const EnvironmentMaps &GetEnvironment() const
+        {
+            return GetMode() == SkyMode::Physical ? m_PhysicalSky : m_SkyMap;
+        }
+
+        static void AllocateEnvironment(EnvironmentMaps &maps, int32_t radianceSize, uint32_t radianceFormat,
+                                        int32_t irradianceSize, int32_t specularSize);
+        void FilterEnvironment(const EnvironmentMaps &maps, int32_t irradianceSamples,
+                               float irradianceSourceLod, int32_t specularSamples);
+        void BuildBrdfLut();
+        bool IsStudioBackdrop() const;
+        void ApplyBackdrop(base::ShaderCore &shader) const;
+        CloudSettings GetCloudSettings(float terrainMinimumHeight, float terrainMaximumHeight) const;
+        float GetSkyScale() const;
         bool LoadSkyboxTexture(const std::string &path);
 
     private:
@@ -66,13 +114,22 @@ namespace tf3d::renderer
         std::optional<base::ComputeShader> m_SpecularMap;
         std::optional<base::ComputeShader> m_IrradianceMap;
         std::optional<base::ComputeShader> m_BrdfLut;
+        std::optional<base::ComputeShader> m_PhysicalSkyShader;
         std::optional<base::GraphicsShader> m_SkyboxShader;
-        base::Model *m_SkyboxModel        = nullptr;
-        bool m_IsSkyReady                 = false;
-        uint32_t m_SkyboxTextureID        = -1;
-        uint32_t m_IrradianceMapTextureID = -1;
-        uint32_t m_SpecularMapTextureID   = -1;
-        uint32_t m_BrdfLutTextureID       = -1;
+        std::unique_ptr<CloudRenderer> m_Clouds;
+        base::Model *m_SkyboxModel = nullptr;
+        base::Texture2DStorage m_BrdfLutTexture;
+        EnvironmentMaps m_SkyMap;
+        EnvironmentMaps m_PhysicalSky;
+        uint64_t m_PhysicalSkyHash = 0;
+        uint64_t m_Revision        = 0;
+
+        glm::vec3 m_SunDirection     = glm::vec3(0.0f, -1.0f, 0.0f);
+        glm::vec3 m_SunIrradiance    = glm::vec3(0.0f);
+        float m_SunAngularRadius     = 0.0f;
+        float m_AtmosphereWorldSize  = 1.0f;
+        float m_AtmosphereBaseHeight = 0.0f;
+        float m_HazeStartDistance    = 0.0f;
     };
 
 } // namespace tf3d::renderer
