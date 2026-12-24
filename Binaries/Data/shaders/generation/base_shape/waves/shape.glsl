@@ -2,36 +2,33 @@
 #include "common/base_shape_helpers.glsl"
 #include "common/base_shape_terrain_helpers.glsl"
 
-vec2 tf3d_waves_rotate(vec2 value, float angle)
+float swell(float phase)
 {
-	float sine = sin(angle);
-	float cosine = cos(angle);
-	return mat2(cosine, -sine, sine, cosine) * value;
+	return pow(0.5f + 0.5f * cos(phase), 1.35f);
 }
 
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
 	float scale = tf3d_shape_positive(u_Scale, 0.001f);
-	float rotation = 3.14159265f * clamp(u_Rotation, -360.0f, 360.0f) / 180.0f;
-	vec2 offset = clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
-	vec2 seedOffset = vec2(float(u_Seed) * 0.173f, float(u_Seed) * 0.317f);
-	vec2 p = tf3d_waves_rotate((uv * 2.0f - vec2(1.0f)) * scale + offset + seedOffset, rotation);
+	float detail = tf3d_shape_positive(u_NoiseFrequency, 0.0001f) / 0.15f;
+	vec2 p = tf3d_shape_domain(uv, scale, u_Rotation, u_Offset);
+	float density = 2.0f * scale;
+	p = tf3d_shape_user_warp(p, tf3d_shape_seed(u_Seed, 0));
 
+	float period = max(clamp(u_Wavelength, 0.2f, 16.0f) * 0.12f, 6.0f * density / float(u_Resolution));
 	float distortion = clamp(u_Distortion, 0.0f, 1.0f);
-	vec2 warpDomain = p * 0.38f + seedOffset + vec2(7.0f, 19.0f);
-	vec2 warp = vec2(
-		tf3d_snoise2(warpDomain),
-		tf3d_snoise2(warpDomain + vec2(23.0f, -13.0f))) * distortion * 0.45f;
-	p += warp;
 
-	float radialDistance = length(p);
-	float phaseNoise = tf3d_terrain_fbm2(p + vec2(-11.0f, 31.0f), 0.34f, 4, 2.0f, 0.5f);
-	float wavelength = clamp(u_Wavelength, 0.2f, 16.0f);
-	float wave = 0.5f + 0.5f * sin(radialDistance * wavelength + phaseNoise * distortion * 1.4f);
-	wave = tf3d_shape_smoothstep(0.08f, 0.92f, wave);
-	float base = 0.5f + 0.5f * tf3d_terrain_fbm2(p, 0.75f, clamp(u_Octaves, 1, 12), 2.0f, 0.5f);
+	float bend = 1.6f * tf3d_shape_noise(p * 0.55f * detail, tf3d_shape_seed(u_Seed, 1))
+		+ 0.35f * tf3d_shape_noise(p * vec2(1.1f, 1.7f) * detail, tf3d_shape_seed(u_Seed, 2));
+	float phase = TF3D_TWO_PI * (p.x / period + bend * distortion);
+	vec2 crossing = tf3d_shape_rotate(p, 24.0f);
+	float crossPhase = TF3D_TWO_PI * (crossing.x / (period * 1.27f) + bend * distortion * 0.7f + 0.31f);
+
+	float group = 0.72f + 0.42f * distortion * tf3d_shape_noise(p * vec2(0.5f, 0.8f) * detail, tf3d_shape_seed(u_Seed, 3));
+	float wave = swell(phase) * group + 0.38f * distortion * swell(crossPhase);
+
+	float base = 0.5f + 0.5f * tf3d_shape_eroded_fbm(p * 0.7f * detail, density * 0.7f * detail, u_Octaves, 2.0f, 0.45f, 1.0f, tf3d_shape_seed(u_Seed, 4));
 	float amount = clamp(u_WaveAmount, 0.0f, 1.0f);
 	float height = mix(base, wave, amount);
-	return clamp(height, 0.0f, 1.0f) * clamp(u_Strength, 0.0f, 4.0f);
+	return clamp(height, 0.0f, 1.3f) * clamp(u_Strength, 0.0f, 4.0f);
 }
-
