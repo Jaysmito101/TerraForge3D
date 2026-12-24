@@ -1,46 +1,50 @@
 #pragma once
 
+#include <glad/gl.h>
+
 #include <cstdint>
 #include <vector>
 
 namespace tf3d::base
 {
-
     class FrameBuffer
     {
 
     public:
-        FrameBuffer(int width = 800, int height = 600);
+        FrameBuffer(int width, int height, uint32_t colorFormat = GL_RGBA16F,
+                    uint32_t depthFormat = GL_DEPTH_COMPONENT24);
         ~FrameBuffer();
+        FrameBuffer(const FrameBuffer &)            = delete;
+        FrameBuffer &operator=(const FrameBuffer &) = delete;
 
         void Begin();
-        void ResolveColor();
-        void ResolveDepth();
-        void Resolve();
-        bool DownloadColorToU8(std::vector<uint8_t> &pixels, bool flipVertically = true);
-        uint32_t End();
+        bool DownloadColorToU8(std::vector<uint8_t> &pixels, bool flipVertically = true) const;
 
-        uint32_t GetColorTexture();
-        uint32_t GetDepthTexture();
-        uint32_t GetResolvedDepthTexture();
-        uint32_t GetRendererID();
-
-        inline int GetWidth()
+        inline uint32_t GetColorTexture() const
+        {
+            return colorTexture;
+        }
+        inline uint32_t GetDepthTexture() const
+        {
+            return depthTexture;
+        }
+        inline uint32_t GetRendererID() const
+        {
+            return fbo;
+        }
+        inline int GetWidth() const
         {
             return width;
         }
-        inline int GetHeight()
+        inline int GetHeight() const
         {
             return height;
         }
 
     private:
-        uint32_t colorTexture            = 0;
-        uint32_t multisampleColorTexture = 0;
-        uint32_t depthTexture            = 0;
-        uint32_t resolvedDepthTexture    = 0;
-        uint32_t fbo                     = 0;
-        uint32_t resolveFbo              = 0;
+        uint32_t colorTexture = 0;
+        uint32_t depthTexture = 0;
+        uint32_t fbo          = 0;
         int width, height;
     };
 
