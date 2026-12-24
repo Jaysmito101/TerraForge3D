@@ -20,7 +20,12 @@ namespace tf3d::base
         void Release();
 
         void Bind(uint32_t slot = 0) const;
+        void BindImage(uint32_t imageUnit, uint32_t access) const;
         void BindImage(uint32_t imageUnit, uint32_t access, uint32_t imageFormat, int32_t level = 0) const;
+
+        void Clear() const;
+
+        static bool IsIntegerFormat(uint32_t internalFormat);
 
         inline uint32_t GetRendererID() const
         {
@@ -40,6 +45,11 @@ namespace tf3d::base
         inline int32_t GetMipLevels() const
         {
             return m_MipLevels;
+        }
+
+        inline uint32_t GetInternalFormat() const
+        {
+            return m_InternalFormat;
         }
 
         inline bool IsValid() const
