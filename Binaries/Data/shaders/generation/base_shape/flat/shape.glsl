@@ -10,16 +10,6 @@
 
 #include "common/base_shape_helpers.glsl"
 
-
-vec2 rotate(vec2 v, float a) 
-{
-	a = 3.141f * a / 180.0f;
-	float s = sin(a);
-	float c = cos(a);
-	mat2 m = mat2(c, -s, s, c);
-	return m * v;
-}
-
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
 	int subStyle = clamp(u_SubStyle, SUB_STYLE_FLAT, SUB_STYLE_SINE);
@@ -36,12 +26,12 @@ float evaluateBaseShape(vec2 uv, vec3 seed)
 	}
 	else if(subStyle == SUB_STYLE_SLOPE)
 	{
-		vec2 pos = rotate(seed.xy, clamp(u_Rotation, -36000.0f, 36000.0f));
+		vec2 pos = tf3d_shape_rotate(seed.xy, u_Rotation);
 		return pos.x * height;
 	}
 	else if(subStyle == SUB_STYLE_SINE)
 	{
-		vec2 pos = rotate(seed.xy, clamp(u_Rotation, -36000.0f, 36000.0f))
+		vec2 pos = tf3d_shape_rotate(seed.xy, u_Rotation)
 			* clamp(u_Frequency, -64.0f, 64.0f) + clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
 		int waveType = clamp(u_SinWaveType, SIN_WAVE_TYPE_X, SIN_WAVE_TYPE_XMY);
 		if(waveType == SIN_WAVE_TYPE_X)
