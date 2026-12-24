@@ -168,7 +168,16 @@ bool HeightfieldRayOccluded(
 			continue;
 		}
 		if (intervalExitHeight < bounds.x - heightBias) return true;
-		if (level == 0) return true;
+		if (level == 0)
+		{
+			float middleDistance = 0.5 * (rayDistance + intervalExitDistance);
+			float surfaceHeight = HeightfieldPyramidSampleBilinear(heightPyramid, startUv + directionUv * middleDistance);
+			if (startHeight + middleDistance * rayDirection.y < surfaceHeight) return true;
+
+			if (pyramidLevels > 1 && parentExitDistance <= cellExitDistance + HEIGHTFIELD_QUERY_EPSILON) ++level;
+			rayDistance = intervalExitDistance;
+			continue;
+		}
 
 		// The ray overlaps this node's conservative height range. Descend and
 		// let the child cells resolve the possible intersection.
