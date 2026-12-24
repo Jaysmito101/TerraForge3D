@@ -110,7 +110,7 @@ namespace tf3d::renderer
         settings.top            = settings.bottom + std::max(clouds.Get<float>("CloudThickness", 0.1f), 0.005f) * m_AtmosphereWorldSize;
         settings.extent         = std::max(clouds.Get<float>("CloudExtent", 1.0f), 0.1f) * m_AtmosphereWorldSize;
         settings.shadowStrength = clouds.Get<float>("CloudShadowStrength", 1.0f);
-        settings.offset = glm::vec3(drift, 0.0f, drift * 0.35f) + glm::fract(glm::vec3(0.618034f, 0.754878f, 0.569840f) * seed) * settings.size * 4.0f;
+        settings.offset         = glm::vec3(drift, 0.0f, drift * 0.35f) + glm::fract(glm::vec3(0.618034f, 0.754878f, 0.569840f) * seed) * settings.size * 4.0f;
         return settings;
     }
 
