@@ -1,35 +1,23 @@
 #include "common/noise_2d.glsl"
 #include "common/base_shape_helpers.glsl"
-
-
-float ridgeNoise(vec2 uv)
-{
-	float ridge = 1.0f - abs(clamp(tf3d_snoise2(uv), -1.0f, 1.0f));
-	return smoothstep(0.0f, 1.0f, clamp(ridge, 0.0f, 1.0f));
-}
+#include "common/base_shape_terrain_helpers.glsl"
 
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
-	const mat2 m = mat2( 1.6,  1.2, -1.2,  1.6 );
 	float scale = tf3d_shape_positive(u_Scale, 0.001f);
-	vec2 offset = clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
-	vec2 seedOffset = vec2(float(u_Seed) * 0.173f, float(u_Seed) * 0.317f);
-	vec2 p = uv * scale + offset + seedOffset;
-	float ns = 0.0f;
-	float amplitude = 1.0f;
-	float amplitudeSum = 0.0f;
-	float damping = clamp(u_DampingFactor, 0.0f, 0.99f);
-	int levels = clamp(u_Levels, 1, 24);
-	for(int i = 0 ; i < levels ; i++)
-	{
-		float octaveProgress = float(i) / float(max(levels - 1, 1));
-		float octaveWeight = mix(1.0f, 0.65f, octaveProgress);
-		ns += ridgeNoise(p) * amplitude * octaveWeight;
-		amplitudeSum += amplitude;
-		p = m * p + vec2(17.13f, -9.71f) * float(i + 1);
-		amplitude *= damping;
-	}
-	return clamp(ns / max(amplitudeSum, TF3D_SHAPE_EPSILON), 0.0f, 1.0f)
-		* clamp(u_Strength, 0.0f, 4.0f);
-}
+	float frequency = 0.32f * tf3d_shape_positive(u_NoiseFrequency, 0.0001f);
+	vec2 p = tf3d_shape_domain(uv, scale, u_Rotation, u_Offset) * frequency;
+	float density = 2.0f * scale * frequency;
+	p = tf3d_shape_user_warp(p, tf3d_shape_seed(u_Seed, 0));
 
+	vec2 bent = p + 0.16f * tf3d_shape_noise_vec2(p * 1.3f, tf3d_shape_seed(u_Seed, 1))
+		+ 0.03f * tf3d_shape_noise_vec2(p * 4.1f, tf3d_shape_seed(u_Seed, 2));
+
+	int levels = clamp(u_Levels, 1, 24);
+	float gain = mix(0.32f, 0.74f, clamp(u_DampingFactor, 0.0f, 0.99f));
+	float ridges = tf3d_shape_ridged(bent, density, levels, 2.0f, gain, tf3d_shape_seed(u_Seed, 3));
+
+	float massif = smoothstep(-0.65f, 0.75f, tf3d_shape_fbm(p * 0.55f, density * 0.55f, 3, 2.0f, 0.45f, tf3d_shape_seed(u_Seed, 4)));
+	float height = ridges * mix(0.45f, 1.25f, massif) + 0.22f * massif;
+	return clamp(height, 0.0f, 1.5f) * clamp(u_Strength, 0.0f, 4.0f);
+}
