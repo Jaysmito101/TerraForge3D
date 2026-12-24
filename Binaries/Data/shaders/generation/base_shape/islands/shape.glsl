@@ -1,70 +1,53 @@
 #include "common/noise_2d.glsl"
 #include "common/base_shape_helpers.glsl"
+#include "common/base_shape_terrain_helpers.glsl"
 
-
-vec2 rotate(vec2 v, float a) 
-{
-	float s = sin(a);
-	float c = cos(a);
-	mat2 m = mat2(c, -s, s, c);
-	return m * v;
-}
+#define COVERAGE_SINGLE			0
+#define COVERAGE_ARCHIPELAGO	1
 
 float evaluateBaseShape(vec2 uv, vec3 seed)
 {
-	float rotation = 3.14159265f * clamp(u_Rotation, -36000.0f, 36000.0f) / 180.0f;
-	uv = uv * 2.0f - vec2(1.0f) + clamp(u_Offset, vec2(-10000.0f), vec2(10000.0f));
-	uv = rotate(uv, rotation);
-
-	float beachCoverage = tf3d_shape_positive(u_BeachCoverage, 0.05f);
-	float beachSteepness = clamp(u_BeachSteepness, 0.0f, 1.0f);
-	float forestSteepness = clamp(u_ForestSteepness, 0.0f, 1.0f);
-	float beachCoverageFactor = 1.0f - clamp(u_BeachCoverage, 0.0f, 1.0f);
-	float forestCoverageFactor = beachCoverageFactor
-		+ (1.0f - beachCoverageFactor) * (1.0f - clamp(u_ForestCoverage, 0.0f, 1.0f));
-	float mountainCoverageFactor = forestCoverageFactor
-		+ (1.0f - forestCoverageFactor) * (1.0f - clamp(u_MountainCoverage, 0.0f, 1.0f));
-
-	float rad = length(uv) / beachCoverage;
-	float baseMask = exp(-rad * rad * 2.0f);
-	float beachEdge = clamp(beachCoverageFactor + 1.0f - beachSteepness * exp(-rad) * 0.9f, beachCoverageFactor, 1.0f);
-	float forestEdge = clamp(forestCoverageFactor + 1.0f - forestSteepness * exp(-rad) * 0.9f, forestCoverageFactor, 1.0f);
-	float mountainEdge = clamp(mountainCoverageFactor + 1.0f, mountainCoverageFactor, 1.0f);
-	float beachMask = tf3d_shape_smoothstep(beachCoverageFactor, beachEdge, baseMask);
-	float forestMask = tf3d_shape_smoothstep(forestCoverageFactor, forestEdge, baseMask);
-	float mountainMask = tf3d_shape_smoothstep(mountainCoverageFactor, mountainEdge, baseMask);
-
-	float terrainScale = tf3d_shape_positive(u_TerrainScale, 0.01f);
-	int terrainOctaves = clamp(u_TerrainOctaves, 1, 16);
-	float persistence = clamp(u_TerrainPersistence, 0.0f, 0.95f);
+	vec2 p = tf3d_shape_domain(uv, 1.0f, u_Rotation, u_Offset);
+	float frequency = 0.2f * tf3d_shape_positive(u_TerrainScale, 0.01f)
+		* tf3d_shape_positive(u_NoiseFrequency, 0.0001f) / 0.15f;
+	vec2 q = tf3d_shape_user_warp(p * frequency, tf3d_shape_seed(u_Seed, 0));
+	float density = 2.0f * frequency;
+	int octaves = clamp(u_TerrainOctaves, 1, 16);
 	float lacunarity = clamp(u_TerrainLacunarity, 1.0f, 4.0f);
-	float terrainSeed = float(u_Seed);
+	float gain = clamp(u_TerrainPersistence, 0.0f, 0.95f);
 
-	float beachNoise = 0.5f + 0.5f * tf3d_noise2_fbm(
-		uv * terrainScale * 0.1f, u_NoiseAlgorithm, u_NoiseFrequency,
-		terrainSeed + u_NoiseSeed, u_NoiseOctaves, u_NoiseLacunarity,
-		u_NoisePersistence, u_NoiseWarp, u_NoiseJitter) * beachMask;
-	float forestNoise = 0.5f + 0.5f * tf3d_noise2_fbm(
-		uv * terrainScale * 0.12f, u_NoiseAlgorithm, u_NoiseFrequency,
-		terrainSeed + 17.0f + u_NoiseSeed, u_NoiseOctaves, u_NoiseLacunarity,
-		u_NoisePersistence, u_NoiseWarp, u_NoiseJitter) * forestMask;
-	float mountainNoise = 0.5f + 0.5f * tf3d_noise2_fbm(
-		uv * terrainScale * 0.14f, u_NoiseAlgorithm, u_NoiseFrequency,
-		terrainSeed + 31.0f + u_NoiseSeed, u_NoiseOctaves, u_NoiseLacunarity,
-		u_NoisePersistence, u_NoiseWarp, u_NoiseJitter) * mountainMask;
+	float coverage = tf3d_shape_positive(u_BeachCoverage, 0.05f);
+	float coastSeed = tf3d_shape_seed(u_Seed, 1);
+	float broad = tf3d_shape_fbm(q * 0.55f, density * 0.55f, 2, 2.0f, 0.4f, coastSeed);
+	float coast = tf3d_shape_fbm(q, density, octaves, lacunarity, gain, coastSeed + 5.0f);
+	float inland;
+	if (u_CoverageMode == COVERAGE_ARCHIPELAGO)
+	{
+		float groups = tf3d_shape_noise(p * 1.5f, tf3d_shape_seed(u_Seed, 2));
+		inland = 0.80f * groups + 0.45f * broad + 0.55f * (coverage - 1.0f) - 0.12f;
+	}
+	else
+	{
+		inland = 0.85f - 1.05f * length(p) / coverage + 0.62f * broad;
+	}
 
-	float beachResult = tf3d_shape_smoothstep(beachCoverageFactor, beachEdge, beachNoise);
-	float forestResult = tf3d_shape_smoothstep(forestCoverageFactor, forestEdge, forestNoise);
-	float mountainResult = tf3d_shape_smoothstep(mountainCoverageFactor, mountainEdge, mountainNoise);
+	float forestStart = 0.75f * (1.0f - clamp(u_ForestCoverage, 0.0f, 1.0f));
+	float mountainStart = forestStart + 0.08f + 0.65f * (1.0f - clamp(u_MountainCoverage, 0.0f, 1.0f));
 
-	float beachBand = clamp(beachResult - forestResult, 0.0f, 1.0f);
-	float forestBand = clamp(forestResult - mountainResult, 0.0f, 1.0f);
-	float mountainBand = clamp(mountainResult, 0.0f, 1.0f);
+	float shore = inland + 0.32f * coast;
+	float beachWidth = mix(0.90f, 0.20f, clamp(u_BeachSteepness, 0.0f, 1.0f));
+	float forestWidth = mix(0.95f, 0.22f, clamp(u_ForestSteepness, 0.0f, 1.0f));
+	float beach = tf3d_shape_smootherstep(0.0f, beachWidth, shore);
+	float forest = tf3d_shape_smootherstep(forestStart, forestStart + forestWidth, inland + 0.08f * coast);
+	float mountain = tf3d_shape_smoothstep(mountainStart, mountainStart + 0.80f, inland);
 
-	float beachHeight = clamp(u_BeachHeight, 0.0f, 2.0f);
-	float forestHeight = clamp(u_ForestHeight, -2.0f, 2.0f);
-	float mountainHeight = clamp(u_MountainHeight, -2.0f, 2.0f);
-	return clamp(beachBand * beachHeight
-		+ forestBand * forestHeight
-		+ mountainBand * mountainHeight, -2.0f, 2.0f);
+	float hills = 0.5f + 0.5f * tf3d_shape_eroded_fbm(q * 1.5f, density * 1.5f, octaves, lacunarity, gain, 1.0f, tf3d_shape_seed(u_Seed, 3));
+	vec2 bent = q + 0.14f * tf3d_shape_noise_vec2(q * 1.1f, tf3d_shape_seed(u_Seed, 4));
+	float ridges = tf3d_shape_ridged(bent * 0.95f, density * 0.95f, octaves, lacunarity, gain, tf3d_shape_seed(u_Seed, 5));
+
+	float seabed = -0.10f * tf3d_shape_smootherstep(0.0f, 1.1f, -shore);
+	return seabed
+		+ beach * clamp(u_BeachHeight, -2.0f, 2.0f)
+		+ forest * clamp(u_ForestHeight, -2.0f, 2.0f) * (0.5f + hills)
+		+ mountain * clamp(u_MountainHeight, -2.0f, 2.0f) * (0.10f + 0.95f * ridges);
 }
