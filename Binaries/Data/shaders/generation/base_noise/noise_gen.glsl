@@ -64,7 +64,6 @@ void main(void)
 	float baseAmplitudeSum = 0.0f;
 	int octaveCount = clamp(min(u_NoiseOctaves, u_NoiseOctaveStrengthsCount), 0, 16);
 	const int baseOctaveCount = 10;
-	const mat2 octaveRotation = mat2(0.8f, -0.6f, 0.6f, 0.8f);
 	float octaveFrequency = frequencyInput;
 	for (int i = 0; i < octaveCount; ++i)
 	{
@@ -86,7 +85,7 @@ void main(void)
 		{
 			detailNoise += octaveValue * amplitude * effectiveStrength;
 		}
-		noiseDomain = octaveRotation * noiseDomain * lacunarity + vec2(17.13f, 9.71f);
+		noiseDomain = TF3D_OCTAVE_ROTATION * noiseDomain * lacunarity + vec2(17.13f, 9.71f);
 		amplitude *= persistence;
 		octaveFrequency *= lacunarity;
 	}
