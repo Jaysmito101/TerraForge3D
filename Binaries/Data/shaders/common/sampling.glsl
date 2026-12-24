@@ -1,6 +1,7 @@
-const float TF3D_PI = 3.141592653589793;
-const float TF3D_TWO_PI = 2.0 * TF3D_PI;
-const float TF3D_EPSILON = 0.00001;
+#ifndef TF3D_SAMPLING_GLSL
+#define TF3D_SAMPLING_GLSL
+
+#include "common/math.glsl"
 
 float tf3d_radicalInverseVdc(uint bits)
 {
@@ -16,6 +17,19 @@ float tf3d_radicalInverseVdc(uint bits)
 vec2 tf3d_sampleHammersley(uint i, uint sampleCount)
 {
 	return vec2(float(i) / float(sampleCount), tf3d_radicalInverseVdc(i));
+}
+
+// Low-discrepancy R2 sequence (Roberts 2018). Every prefix covers the unit square evenly.
+vec2 tf3d_sampleR2(int index, vec2 offset)
+{
+	return fract(offset + float(index) * vec2(0.7548776662, 0.5698402910));
+}
+
+// Orthonormal frame with the given normal as its Z axis.
+mat3 tf3d_tangentFrame(vec3 normal)
+{
+	vec3 tangent = normalize(cross(normal, abs(normal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+	return mat3(tangent, cross(normal, tangent), normal);
 }
 
 // Cosine-weighted hemisphere sample for Lambertian irradiance integration.
@@ -35,9 +49,4 @@ vec3 tf3d_sampleHemisphere(float u1, float u2)
 	return vec3(cos(TF3D_TWO_PI * u2) * r, sin(TF3D_TWO_PI * u2) * r, u1);
 }
 
-vec3 tf3d_clampRadiance(vec3 radiance, float maxLuminance)
-{
-	radiance = max(radiance, vec3(0.0));
-	float luminance = dot(radiance, vec3(0.2126, 0.7152, 0.0722));
-	return radiance * min(1.0, maxLuminance / max(luminance, TF3D_EPSILON));
-}
+#endif
