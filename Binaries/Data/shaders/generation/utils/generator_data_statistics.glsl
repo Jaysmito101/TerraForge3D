@@ -15,21 +15,11 @@ uniform int u_Mode;
 uniform int u_HasRequestedPercentile;
 uniform float u_RequestedPercentile;
 
+#include "common/math.glsl"
+
 const uint HistogramStartIndex = 2u;
 const uint PercentileStartIndex = 258u;
 const uint RequestedPercentileIndex = 265u;
-
-uint floatToOrderedUint(float value)
-{
-	uint bits = floatBitsToUint(value);
-	return (bits & 0x80000000u) != 0u ? ~bits : bits ^ 0x80000000u;
-}
-
-float orderedUintToFloat(uint value)
-{
-	uint bits = (value & 0x80000000u) != 0u ? value ^ 0x80000000u : ~value;
-	return uintBitsToFloat(bits);
-}
 
 float percentileValue(float percentile, float minimum, float maximum)
 {
@@ -57,8 +47,8 @@ void main()
 	if (u_Mode == 2)
 	{
 		if (gl_GlobalInvocationID.x != 0u || gl_GlobalInvocationID.y != 0u) return;
-		float minimum = orderedUintToFloat(statistics[0]);
-		float maximum = orderedUintToFloat(statistics[1]);
+		float minimum = tf3d_ordered_uint_to_float(statistics[0]);
+		float maximum = tf3d_ordered_uint_to_float(statistics[1]);
 		const float standardPercentiles[7] = float[7](0.01f, 0.02f, 0.05f, 0.50f, 0.95f, 0.98f, 0.99f);
 		for (uint index = 0u; index < 7u; ++index)
 			statistics[PercentileStartIndex + index] = floatBitsToUint(percentileValue(standardPercentiles[index], minimum, maximum));
@@ -75,14 +65,14 @@ void main()
 
 	if (u_Mode == 0)
 	{
-		uint ordered = floatToOrderedUint(value);
+		uint ordered = tf3d_float_to_ordered_uint(value);
 		atomicMin(statistics[0], ordered);
 		atomicMax(statistics[1], ordered);
 		return;
 	}
 
-	float minimum = orderedUintToFloat(statistics[0]);
-	float maximum = orderedUintToFloat(statistics[1]);
+	float minimum = tf3d_ordered_uint_to_float(statistics[0]);
+	float maximum = tf3d_ordered_uint_to_float(statistics[1]);
 	float range = maximum - minimum;
 	float normalized = range > 0.0000001f ? clamp((value - minimum) / range, 0.0f, 1.0f) : 0.5f;
 	uint bin = min(uint(normalized * 256.0f), 255u);
