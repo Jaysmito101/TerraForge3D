@@ -8,7 +8,7 @@
     {
       "Name": "Strength",
       "Type": "Float",
-      "Default": 1,
+      "Default": 0.25,
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Label": "Strength",
