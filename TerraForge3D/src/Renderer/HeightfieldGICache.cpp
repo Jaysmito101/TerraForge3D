@@ -14,10 +14,10 @@ namespace tf3d::renderer
 
     namespace
     {
-        constexpr int32_t WorkgroupSize     = 8;
-        constexpr int32_t MinimumResolution = 32;
-        constexpr int32_t MaximumResolution = 256;
-        constexpr int32_t MaximumSamples    = 256;
+        constexpr int32_t WorkgroupSize           = 8;
+        constexpr int32_t MinimumResolution       = 32;
+        constexpr int32_t MaximumResolution       = 256;
+        constexpr int32_t MaximumSamples          = 256;
         constexpr int32_t MinimumPublishedSamples = 8;
     } // namespace
 
@@ -69,37 +69,29 @@ namespace tf3d::renderer
 
     void HeightfieldGICache::ReleaseTextures()
     {
-        if (m_AccumulationRendererID != 0)
-            glDeleteTextures(1, &m_AccumulationRendererID);
-        if (m_RawRendererID != 0)
-            glDeleteTextures(1, &m_RawRendererID);
-        if (m_RendererID != 0)
-            glDeleteTextures(1, &m_RendererID);
-        if (m_WorkingRendererID != 0)
-            glDeleteTextures(1, &m_WorkingRendererID);
-        m_AccumulationRendererID = 0;
-        m_RawRendererID          = 0;
-        m_RendererID             = 0;
-        m_WorkingRendererID      = 0;
-        m_Resolution             = 0;
-        m_AccumulatedSamples     = 0;
-        m_IsReady                = false;
-        m_HasPublishedOutput     = false;
+        for (uint32_t texture : {m_Textures.accumulation, m_Textures.raw, m_Textures.working, m_Textures.published}) {
+            if (texture != 0)
+                glDeleteTextures(1, &texture);
+        }
+        m_Textures                    = {};
+        m_Progress.accumulatedSamples = 0;
+        m_IsReady                     = false;
+        m_HasPublishedOutput          = false;
     }
 
     void HeightfieldGICache::EnsureTextures(int32_t resolution)
     {
         resolution = std::clamp(resolution, MinimumResolution, MaximumResolution);
-        if (m_AccumulationRendererID != 0 && m_RawRendererID != 0 && m_RendererID != 0 &&
-            m_WorkingRendererID != 0 && m_Resolution == resolution) {
+        if (m_Textures.accumulation != 0 && m_Textures.raw != 0 && m_Textures.published != 0 &&
+            m_Textures.working != 0 && m_Textures.resolution == resolution) {
             return;
         }
 
         ReleaseTextures();
-        m_Resolution = resolution;
+        m_Textures.resolution = resolution;
 
-        m_AccumulationRendererID = base::CreateTexture2D(GL_RGBA32F, resolution, resolution, GL_NEAREST);
-        for (uint32_t *texture : {&m_RawRendererID, &m_RendererID, &m_WorkingRendererID})
+        m_Textures.accumulation = base::CreateTexture2D(GL_RGBA32F, resolution, resolution, GL_NEAREST);
+        for (uint32_t *texture : {&m_Textures.raw, &m_Textures.published, &m_Textures.working})
             *texture = base::CreateTexture2D(GL_RGBA16F, resolution, resolution, GL_LINEAR);
         m_IsReady            = false;
         m_HasPublishedOutput = false;
@@ -107,7 +99,7 @@ namespace tf3d::renderer
 
     bool HeightfieldGICache::InputsMatch(const WorkParameters &parameters) const
     {
-        return m_HasInputKey && m_CurrentInputHash == parameters.GetInputHash();
+        return m_InputHash == parameters.GetInputHash();
     }
 
     bool HeightfieldGICache::Update(HeightfieldPyramid *heightPyramid, uint64_t terrainRevision,
@@ -151,41 +143,40 @@ namespace tf3d::renderer
         inputs.targetSamples               = targetSamples;
 
         if (!InputsMatch(inputs)) {
-            m_CurrentInputHash   = inputs.GetInputHash();
-            m_HasInputKey        = true;
-            m_ResetPending       = true;
-            m_AccumulatedSamples = 0;
-            m_TargetSamples      = targetSamples;
+            m_InputHash                   = inputs.GetInputHash();
+            m_Progress.resetPending       = true;
+            m_Progress.accumulatedSamples = 0;
+            m_Progress.targetSamples      = targetSamples;
         }
 
         {
-            std::lock_guard lock(m_WorkMutex);
-            if (m_WorkPending || m_WorkComplete)
+            std::lock_guard lock(m_Work.mutex);
+            if (m_Work.isPending || m_Work.isComplete)
                 return false;
         }
         if (m_Worker == nullptr || !m_Worker->HasContext())
             return false;
         EnsureTextures(resolution);
-        if (!m_ResetPending && m_AccumulatedSamples >= targetSamples)
+        if (!m_Progress.resetPending && m_Progress.accumulatedSamples >= targetSamples)
             return false;
 
         WorkParameters work      = inputs;
-        work.sampleStart         = m_ResetPending ? 0 : m_AccumulatedSamples;
+        work.sampleStart         = m_Progress.resetPending ? 0 : m_Progress.accumulatedSamples;
         work.samplesThisDispatch = std::min(samplesPerDispatch, targetSamples - work.sampleStart);
-        work.resetAccumulation   = m_ResetPending || work.sampleStart == 0;
-        work.outputRendererID    = m_WorkingRendererID;
+        work.resetAccumulation   = m_Progress.resetPending || work.sampleStart == 0;
+        work.outputRendererID    = m_Textures.working;
         {
-            std::lock_guard lock(m_WorkMutex);
-            m_PendingWork = work;
-            m_WorkPending = true;
+            std::lock_guard lock(m_Work.mutex);
+            m_Work.pending   = work;
+            m_Work.isPending = true;
         }
         TF3D_PROFILE_VALUE_DOMAIN("renderer/cache/heightfield-gi/request", resolution,
                                   static_cast<uint64_t>(work.sampleStart), static_cast<uint64_t>(work.samplesThisDispatch),
                                   PerformanceMonitor::Domain::Renderer);
         if (m_Worker->Request().status != generators::GenerationWorker::RequestStatus::Queued) {
-            std::lock_guard lock(m_WorkMutex);
-            m_WorkPending = false;
-            m_PendingWork = {};
+            std::lock_guard lock(m_Work.mutex);
+            m_Work.isPending = false;
+            m_Work.pending   = {};
             return false;
         }
         return true;
@@ -212,10 +203,10 @@ namespace tf3d::renderer
         TF3D_PROFILE_SCOPE_DOMAIN("renderer/cache/heightfield-gi/worker", PerformanceMonitor::Domain::Worker);
         WorkParameters work;
         {
-            std::lock_guard lock(m_WorkMutex);
-            if (!m_WorkPending)
+            std::lock_guard lock(m_Work.mutex);
+            if (!m_Work.isPending)
                 return;
-            work = m_PendingWork;
+            work = m_Work.pending;
         }
 
         glActiveTexture(GL_TEXTURE0);
@@ -257,8 +248,8 @@ namespace tf3d::renderer
 
         {
             TF3D_PROFILE_GPU_SCOPE("renderer/cache/heightfield-gi/sample-gpu");
-            glBindImageTexture(0, m_AccumulationRendererID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F);
-            glBindImageTexture(1, m_RawRendererID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+            glBindImageTexture(0, m_Textures.accumulation, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA32F);
+            glBindImageTexture(1, m_Textures.raw, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
             glDispatchCompute((work.outputResolution + WorkgroupSize - 1) / WorkgroupSize,
                               (work.outputResolution + WorkgroupSize - 1) / WorkgroupSize, 1);
             TF3D_PROFILE_COUNTER_DOMAIN("gpu/dispatches", 1.0, PerformanceMonitor::Domain::Gpu);
@@ -271,7 +262,7 @@ namespace tf3d::renderer
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, work.heightPyramid->GetRendererID());
         glActiveTexture(GL_TEXTURE4);
-        glBindTexture(GL_TEXTURE_2D, m_RawRendererID);
+        glBindTexture(GL_TEXTURE_2D, m_Textures.raw);
         m_FilterShader->Bind();
         m_FilterShader->SetUniform1i("u_HeightPyramid", 0);
         m_FilterShader->SetUniform1i("u_RawGI", 4);
@@ -300,10 +291,10 @@ namespace tf3d::renderer
         glActiveTexture(GL_TEXTURE0);
 
         {
-            std::lock_guard lock(m_WorkMutex);
-            m_CompletedWork = work;
-            m_WorkComplete  = true;
-            m_WorkPending   = false;
+            std::lock_guard lock(m_Work.mutex);
+            m_Work.completed  = work;
+            m_Work.isComplete = true;
+            m_Work.isPending  = false;
         }
     }
 
@@ -316,15 +307,15 @@ namespace tf3d::renderer
         WorkParameters completed;
         uint64_t requestId = 0;
         {
-            std::lock_guard lock(m_WorkMutex);
-            if (!m_WorkComplete)
+            std::lock_guard lock(m_Work.mutex);
+            if (!m_Work.isComplete)
                 return;
             const auto completedRequestId = m_Worker->TryConsumeCompleted();
             if (!completedRequestId)
                 return;
-            requestId      = *completedRequestId;
-            completed      = m_CompletedWork;
-            m_WorkComplete = false;
+            requestId         = *completedRequestId;
+            completed         = m_Work.completed;
+            m_Work.isComplete = false;
         }
 
         glMemoryBarrier(GL_ALL_BARRIER_BITS);
@@ -335,17 +326,17 @@ namespace tf3d::renderer
                                           PerformanceMonitor::Domain::Renderer);
             TF3D_PROFILE_FLOW_END_DOMAIN("renderer/cache/heightfield-gi/request", requestId,
                                          PerformanceMonitor::Domain::Generation);
-            m_IsReady            = m_Enabled && m_HasPublishedOutput;
-            m_AccumulatedSamples = 0;
-            m_ResetPending       = true;
+            m_IsReady                     = m_Enabled && m_HasPublishedOutput;
+            m_Progress.accumulatedSamples = 0;
+            m_Progress.resetPending       = true;
             return;
         }
 
-        m_AccumulatedSamples = completed.sampleStart + completed.samplesThisDispatch;
-        m_TargetSamples      = completed.targetSamples;
-        m_ResetPending       = false;
-        if (m_AccumulatedSamples >= std::min(MinimumPublishedSamples, m_TargetSamples)) {
-            std::swap(m_RendererID, m_WorkingRendererID);
+        m_Progress.accumulatedSamples = completed.sampleStart + completed.samplesThisDispatch;
+        m_Progress.targetSamples      = completed.targetSamples;
+        m_Progress.resetPending       = false;
+        if (m_Progress.accumulatedSamples >= std::min(MinimumPublishedSamples, m_Progress.targetSamples)) {
+            std::swap(m_Textures.published, m_Textures.working);
             m_HasPublishedOutput = true;
         }
         m_IsReady = m_HasPublishedOutput;
@@ -354,15 +345,15 @@ namespace tf3d::renderer
                                       PerformanceMonitor::Domain::Renderer);
         TF3D_PROFILE_FLOW_END_DOMAIN("renderer/cache/heightfield-gi/request", requestId,
                                      PerformanceMonitor::Domain::Generation);
-        TF3D_PROFILE_VALUE_DOMAIN("renderer/cache/heightfield-gi/publish", m_AccumulatedSamples,
-                                  m_TargetSamples, 1, PerformanceMonitor::Domain::Renderer);
+        TF3D_PROFILE_VALUE_DOMAIN("renderer/cache/heightfield-gi/publish", m_Progress.accumulatedSamples,
+                                  m_Progress.targetSamples, 1, PerformanceMonitor::Domain::Renderer);
     }
 
     void HeightfieldGICache::Bind(uint32_t textureSlot) const
     {
-        if (!m_IsReady || m_RendererID == 0)
+        if (!m_IsReady || m_Textures.published == 0)
             return;
         glActiveTexture(GL_TEXTURE0 + textureSlot);
-        glBindTexture(GL_TEXTURE_2D, m_RendererID);
+        glBindTexture(GL_TEXTURE_2D, m_Textures.published);
     }
 } // namespace tf3d::renderer

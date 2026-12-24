@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <mutex>
+#include <optional>
 
 TF3D_FWD_DEC_CLASS(ApplicationState, tf3d::data)
 TF3D_FWD_DEC_CLASS(ComputeShader, tf3d::base)
@@ -31,24 +32,24 @@ namespace tf3d::renderer
 
         inline uint32_t GetRendererID() const
         {
-            return m_RendererID;
+            return m_Textures.published;
         }
         inline int32_t GetResolution() const
         {
-            return m_Resolution;
+            return m_Textures.resolution;
         }
         inline int32_t GetAccumulatedSamples() const
         {
-            return m_AccumulatedSamples;
+            return m_Progress.accumulatedSamples;
         }
         inline int32_t GetTargetSamples() const
         {
-            return m_TargetSamples;
+            return m_Progress.targetSamples;
         }
         inline float GetProgress() const
         {
-            return m_TargetSamples > 0
-                       ? std::clamp(static_cast<float>(m_AccumulatedSamples) / static_cast<float>(m_TargetSamples), 0.0f, 1.0f)
+            return m_Progress.targetSamples > 0
+                       ? std::clamp(static_cast<float>(m_Progress.accumulatedSamples) / static_cast<float>(m_Progress.targetSamples), 0.0f, 1.0f)
                        : 0.0f;
         }
         inline bool IsReady() const
@@ -67,23 +68,49 @@ namespace tf3d::renderer
             HeightfieldPyramid *heightPyramid   = nullptr;
             uint64_t terrainRevision            = 0;
             float terrainWorldSize              = 0.0f;
-            glm::vec3 sunDirection              = glm::vec3(0.0f);
-            glm::vec3 sunColor                  = glm::vec3(0.0f);
-            float sunIntensity                  = 0.0f;
-            bool hasSkyLight                    = false;
-            float skyLightIntensity             = 0.0f;
-            int32_t skyRadianceRendererID       = -1;
-            int32_t skyIrradianceRendererID     = -1;
-            uint64_t skyRevision                = 0;
             glm::vec3 terrainAlbedo             = glm::vec3(0.0f);
             bool hasTerrainSelfShadow           = false;
             int32_t terrainSelfShadowRendererID = -1;
-            int32_t sampleStart                 = 0;
-            int32_t samplesThisDispatch         = 0;
-            int32_t targetSamples               = 0;
-            bool resetAccumulation              = false;
-            uint32_t outputRendererID           = 0;
-            int32_t outputResolution            = 0;
+
+            glm::vec3 sunDirection = glm::vec3(0.0f);
+            glm::vec3 sunColor     = glm::vec3(0.0f);
+            float sunIntensity     = 0.0f;
+
+            bool hasSkyLight                = false;
+            float skyLightIntensity         = 0.0f;
+            int32_t skyRadianceRendererID   = -1;
+            int32_t skyIrradianceRendererID = -1;
+            uint64_t skyRevision            = 0;
+
+            int32_t sampleStart         = 0;
+            int32_t samplesThisDispatch = 0;
+            int32_t targetSamples       = 0;
+            bool resetAccumulation      = false;
+
+            uint32_t outputRendererID = 0;
+            int32_t outputResolution  = 0;
+        };
+
+        struct Textures {
+            uint32_t accumulation = 0;
+            uint32_t raw          = 0;
+            uint32_t working      = 0;
+            uint32_t published    = 0;
+            int32_t resolution    = 0;
+        };
+
+        struct Progress {
+            int32_t accumulatedSamples = 0;
+            int32_t targetSamples      = 0;
+            bool resetPending          = true;
+        };
+
+        struct WorkState {
+            std::mutex mutex;
+            WorkParameters pending;
+            WorkParameters completed;
+            bool isPending  = false;
+            bool isComplete = false;
         };
 
         void EnsureTextures(int32_t resolution);
@@ -96,23 +123,14 @@ namespace tf3d::renderer
         std::optional<ComputeShader> m_Shader;
         std::optional<ComputeShader> m_FilterShader;
         std::unique_ptr<generators::GenerationWorker> m_Worker;
-        uint32_t m_AccumulationRendererID = 0;
-        uint32_t m_RawRendererID          = 0;
-        uint32_t m_RendererID             = 0;
-        uint32_t m_WorkingRendererID      = 0;
-        int32_t m_Resolution              = 0;
-        int32_t m_AccumulatedSamples      = 0;
-        int32_t m_TargetSamples           = 0;
-        bool m_IsReady                    = false;
-        bool m_Enabled                    = false;
-        bool m_HasInputKey                = false;
-        bool m_ResetPending               = true;
-        bool m_HasPublishedOutput         = false;
-        uint64_t m_CurrentInputHash       = 0;
-        std::mutex m_WorkMutex;
-        WorkParameters m_PendingWork;
-        WorkParameters m_CompletedWork;
-        bool m_WorkPending  = false;
-        bool m_WorkComplete = false;
+
+        Textures m_Textures;
+        Progress m_Progress;
+        WorkState m_Work;
+        std::optional<uint64_t> m_InputHash;
+
+        bool m_Enabled            = false;
+        bool m_IsReady            = false;
+        bool m_HasPublishedOutput = false;
     };
 } // namespace tf3d::renderer
