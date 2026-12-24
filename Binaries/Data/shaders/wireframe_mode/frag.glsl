@@ -16,11 +16,6 @@ uniform float u_TileSize;
 uniform bool u_InvertNormals;
 uniform vec3 u_CameraPosition;
 
-int PixelCoordToDataOffset(int x, int y)
-{
-	return y * u_Resolution + x;
-}
-
 void main()
 {
 	FragColor = vec4(1.0f);

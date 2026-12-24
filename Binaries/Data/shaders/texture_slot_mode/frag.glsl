@@ -26,20 +26,8 @@ uniform bool u_TextureSlotDetailedMode;
 uniform int u_TextureSlot;
 uniform ivec2 u_TextureSlotDetailed[4];
 
-int PixelCoordToDataOffset(int x, int y)
+vec4 SampleTexture(ivec2 coordinate, int textureSlot)
 {
-	return y * u_Resolution + x;
-}
-
-float mapInRange(float value, float minV, float maxV, float newMin, float newMax)
-{
-	return newMin + (value - minV) * (newMax - newMin) / (maxV - minV);
-}
-
-
-vec4 SampleTexture(int index, int textureSlot)
-{
-	ivec2 coordinate = ivec2(index % u_Resolution, index / u_Resolution);
 	if(textureSlot == 0) return vec4(imageLoad(data0, coordinate).r);
 	else if(textureSlot == 1) return vec4(imageLoad(data1, coordinate).r);
 	else if(textureSlot == 2) return vec4(imageLoad(data2, coordinate).r);
@@ -51,17 +39,17 @@ vec4 SampleTexture(int index, int textureSlot)
 
 void main()
 {
-    int index = PixelCoordToDataOffset(int(fragmentInput.texCoord.x * u_Resolution), int(fragmentInput.texCoord.y * u_Resolution));
+	ivec2 coordinate = clamp(ivec2(fragmentInput.texCoord * u_Resolution), ivec2(0), ivec2(u_Resolution - 1));
 	FragColor = vec4(0.0f);
 	if(u_TextureSlotDetailedMode)
 	{
 	   for(int i =0; i < 4 ; i++)
 	   {
-	       FragColor[i] = SampleTexture(index, u_TextureSlotDetailed[i].x)[u_TextureSlotDetailed[i].y];
+	       FragColor[i] = SampleTexture(coordinate, u_TextureSlotDetailed[i].x)[u_TextureSlotDetailed[i].y];
 	   }
 	}
 	else
 	{
-		FragColor = SampleTexture(index, u_TextureSlot);
+		FragColor = SampleTexture(coordinate, u_TextureSlot);
 	}
 }

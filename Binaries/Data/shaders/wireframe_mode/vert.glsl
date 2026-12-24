@@ -22,11 +22,6 @@ uniform mat4 u_View;
 uniform mat4 u_ProjectionView;
 
 
-int PixelCoordToDataOffset(int x, int y)
-{
-    return y * u_Resolution + x;
-}
-
 void main()
 {
     vec2 texCoord = aTexCoord.xy;
