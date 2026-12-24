@@ -7,30 +7,30 @@
       "Name": "ShallowColor",
       "Type": "Vector3",
       "Default": [
-        0.008,
-        0.14,
-        0.26
+        0.02,
+        0.3,
+        0.36
       ],
       "Widget": "Color",
       "Label": "Shallow Color",
-      "Description": "Water color in shallow areas and near the surface."
+      "Description": "Hue that a pale seabed takes on through the water. The other colors are absorbed first."
     },
     {
       "Name": "DeepColor",
       "Type": "Vector3",
       "Default": [
-        0.001,
-        0.007,
-        0.03
+        0.002,
+        0.014,
+        0.038
       ],
       "Widget": "Color",
       "Label": "Deep Color",
-      "Description": "Water color at maximum depth."
+      "Description": "Color of the light that comes back from water too deep to see the bottom."
     },
     {
       "Name": "DepthScale",
       "Type": "Float",
-      "Default": 0.42,
+      "Default": 0.35,
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Constraints": [
@@ -38,20 +38,20 @@
         100.0
       ],
       "Label": "Depth Scale",
-      "Description": "Depth at which the water reaches its deep color."
+      "Description": "Distance light travels before the water color takes over. Larger values give clearer water."
     },
     {
       "Name": "DetailStrength",
       "Type": "Float",
-      "Default": 0.26,
+      "Default": 0.7,
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Constraints": [
         0.0,
         2.0
       ],
-      "Label": "Surface Detail",
-      "Description": "How strongly surface ripples perturb the shading normal."
+      "Label": "Ripples",
+      "Description": "Strength of the small ripples on top of the main waves."
     }
   ]
 }

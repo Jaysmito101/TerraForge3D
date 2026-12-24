@@ -1,5 +1,5 @@
 {
-  "Description": "Realistic procedural ocean surface — physically-based waves, absorption, foam, and lighting.",
+  "Description": "Water surface with wind waves, light absorption, refraction, reflections, caustics, and foam.",
   "ShowResetButton": true,
   "Presets": [
     {

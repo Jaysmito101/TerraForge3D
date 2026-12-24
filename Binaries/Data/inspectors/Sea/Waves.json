@@ -1,46 +1,55 @@
 {
   "Name": "Waves",
   "Label": "Waves",
-  "Description": "Multi-octave Gerstner wave displacement.",
+  "Description": "Wind-driven waves on the water surface.",
   "Params": [
     {
-      "Name": "WaveAmplitude",
+      "Name": "WaveHeight",
       "Type": "Float",
-      "Default": 5.5,
-      "Widget": "Drag",
-      "Sensitivity": 0.01,
+      "Default": 0.4,
+      "Widget": "Slider",
       "Constraints": [
         0.0,
-        50.0
+        1.5
       ],
-      "Label": "Amplitude",
-      "Description": "Peak height of the wave displacement."
+      "Label": "Wave Height",
+      "Description": "Steepness of the waves. Low values look like a sheltered bay, and values above one look like a storm with whitecaps."
     },
     {
-      "Name": "WaveFrequency",
+      "Name": "WaveLength",
       "Type": "Float",
-      "Default": 0.45,
-      "Widget": "Drag",
-      "Sensitivity": 0.1,
+      "Default": 0.02,
+      "Widget": "Slider",
       "Constraints": [
-        0.1,
-        100.0
+        0.002,
+        0.2
       ],
-      "Label": "Frequency",
-      "Description": "Spatial frequency of the base wave. Higher values create denser, shorter waves."
+      "Label": "Wave Length",
+      "Description": "Length of the largest waves relative to the terrain width. Small waves make the terrain look bigger."
+    },
+    {
+      "Name": "WindDirection",
+      "Type": "Float",
+      "Default": 35.0,
+      "Widget": "Slider",
+      "Constraints": [
+        -180.0,
+        180.0
+      ],
+      "Label": "Wind Direction",
+      "Description": "Direction the waves travel, in degrees."
     },
     {
       "Name": "WaveSpeed",
       "Type": "Float",
-      "Default": 0.08,
-      "Widget": "Drag",
-      "Sensitivity": 0.01,
+      "Default": 0.5,
+      "Widget": "Slider",
       "Constraints": [
-        -10.0,
-        10.0
+        0.0,
+        4.0
       ],
       "Label": "Speed",
-      "Description": "Phase velocity of wave motion. Negative reverses direction."
+      "Description": "Speed of the waves. Zero freezes them."
     }
   ]
 }

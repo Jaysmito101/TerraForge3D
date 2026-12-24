@@ -1,12 +1,12 @@
 {
   "Name": "Lighting",
   "Label": "Lighting",
-  "Description": "Controls reflection, refraction, scattering, and specular highlights.",
+  "Description": "Controls reflection, refraction, scattering, sun glitter, and caustics.",
   "Params": [
     {
       "Name": "ReflectionStrength",
       "Type": "Float",
-      "Default": 1.2,
+      "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Constraints": [
@@ -14,38 +14,38 @@
         4.0
       ],
       "Label": "Reflection",
-      "Description": "Strength of sky/environment reflection."
+      "Description": "Strength of the sky and terrain reflection. One is physically correct."
     },
     {
       "Name": "RefractionStrength",
       "Type": "Float",
-      "Default": 0.035,
+      "Default": 1.0,
       "Widget": "Drag",
-      "Sensitivity": 0.001,
+      "Sensitivity": 0.01,
       "Constraints": [
         0.0,
-        0.5
+        3.0
       ],
       "Label": "Refraction",
-      "Description": "Screen-space distortion of the underwater scene."
+      "Description": "How much the waves distort the view of the seabed."
     },
     {
       "Name": "SpecularIntensity",
       "Type": "Float",
-      "Default": 0.75,
+      "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Constraints": [
         0.0,
         4.0
       ],
-      "Label": "Sun Specular",
-      "Description": "Brightness of the sun specular highlight."
+      "Label": "Sun Glitter",
+      "Description": "Brightness of the sun reflected by the waves. One is physically correct."
     },
     {
       "Name": "ScatterStrength",
       "Type": "Float",
-      "Default": 0.85,
+      "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Constraints": [
@@ -53,7 +53,20 @@
         4.0
       ],
       "Label": "Subsurface Scatter",
-      "Description": "Translucent glow through wave crests when backlit by the sun."
+      "Description": "Glow of the shallow color inside shallow water and backlit wave crests."
+    },
+    {
+      "Name": "CausticStrength",
+      "Type": "Float",
+      "Default": 1.0,
+      "Widget": "Drag",
+      "Sensitivity": 0.01,
+      "Constraints": [
+        0.0,
+        2.0
+      ],
+      "Label": "Caustics",
+      "Description": "Strength of the light patterns that waves focus onto the seabed."
     }
   ]
 }
