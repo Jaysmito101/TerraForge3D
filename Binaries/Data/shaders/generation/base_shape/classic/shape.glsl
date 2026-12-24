@@ -5,7 +5,7 @@ float evaluateBaseShape(vec2 uv, vec3 seed)
 {
 	float scale = tf3d_shape_positive(u_Scale, 0.001);
 	vec3 offset = clamp(u_Offset, vec3(-10000.0), vec3(10000.0));
-	seed = (seed + offset) * scale + vec3(u_Seed);
+	seed = (seed + offset) * scale + vec3(tf3d_shape_seed_offset(u_Seed));
 	float n = 0.0f;
 	int levels = clamp(u_Levels, 0, 6);
 	for(int i = 0 ; i < levels ; i++)
