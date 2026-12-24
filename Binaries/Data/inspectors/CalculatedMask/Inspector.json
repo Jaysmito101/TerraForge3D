@@ -56,9 +56,6 @@
       "$include": "./Algorithms/DistanceFromPointPath.json"
     },
     {
-      "$include": "./Algorithms/HeightContour.json"
-    },
-    {
       "$include": "./Algorithms/ProceduralNoise.json"
     },
     {
