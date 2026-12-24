@@ -173,13 +173,13 @@ namespace tf3d::api
             }
 
             if (viewport->GetRendererViewport() == nullptr ||
-                viewport->GetRendererViewport()->GetFrameBuffer() == nullptr) {
+                viewport->GetRendererViewport()->GetDisplayBuffer() == nullptr) {
                 return ApiResult::Failure(
                     ApiErrorType::ViewportNotFound,
                     "The requested viewport has no renderer framebuffer.");
             }
 
-            const auto &frameBuffer = viewport->GetRendererViewport()->GetFrameBuffer();
+            const auto &frameBuffer = viewport->GetRendererViewport()->GetDisplayBuffer();
             const int width         = frameBuffer->GetWidth();
             const int height        = frameBuffer->GetHeight();
             std::vector<std::uint8_t> pixels;
