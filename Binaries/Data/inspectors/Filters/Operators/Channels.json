@@ -1,0 +1,41 @@
+{
+  "Interval": 48,
+  "Inputs": { "Surface": "Bed" },
+  "Settings": {
+    "SpreadDivisor": 64
+  },
+  "Uniforms": {
+    "u_SpillGrade": 0.002
+  },
+  "Fields": [
+    { "Name": "Spill", "Format": "R32F", "DoubleBuffered": true },
+    { "Name": "Receivers", "Format": "R8UI" },
+    { "Name": "Area", "Format": "R32UI" },
+    { "Name": "Strength", "Format": "R16F", "DoubleBuffered": true }
+  ],
+  "Passes": [
+    { "$include": "./SpillPasses.json" },
+    {
+      "Shader": "generation/filters/erosion/drainage/route",
+      "Reads": ["Spill"],
+      "Writes": ["Receivers"]
+    },
+    {
+      "Shader": "generation/filters/erosion/drainage/donors",
+      "Reads": ["Receivers"],
+      "Writes": ["Area"]
+    },
+    {
+      "Shader": "generation/filters/erosion/drainage/accumulate",
+      "Cost": 4,
+      "Reads": ["Receivers"],
+      "Updates": ["Area"]
+    },
+    {
+      "Shader": "generation/filters/erosion/drainage/spread",
+      "Repeat": { "HalveFrom": { "Setting": "SpreadDivisor" } },
+      "Reads": ["Area", "Strength"],
+      "Writes": ["Strength"]
+    }
+  ]
+}

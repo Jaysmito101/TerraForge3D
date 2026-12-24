@@ -1,0 +1,16 @@
+[
+  {
+    "Shader": "generation/filters/erosion/drainage/sweep",
+    "Dispatch": "Lines",
+    "Repeat": { "First": 16, "Count": 4 },
+    "Cost": 4,
+    "Reads": ["Surface"],
+    "Updates": ["Spill"]
+  },
+  {
+    "Shader": "generation/filters/erosion/drainage/relax",
+    "Repeat": 4,
+    "Reads": ["Surface", "Spill"],
+    "Writes": ["Spill"]
+  }
+]
