@@ -14,10 +14,11 @@ namespace tf3d::generators
     BiomeFilterStack::BiomeFilterStack(ApplicationState *appState)
         : m_AppState(appState)
     {
-        m_Catalog    = std::make_shared<BiomeFilterCatalog>(m_AppState);
-        m_ResultA    = std::make_shared<GeneratorData>();
-        m_ResultB    = std::make_shared<GeneratorData>();
-        m_Statistics = std::make_shared<GeneratorDataStatistics>(m_AppState);
+        m_Catalog     = std::make_shared<BiomeFilterCatalog>(m_AppState);
+        m_ResultA     = std::make_shared<GeneratorData>();
+        m_ResultB     = std::make_shared<GeneratorData>();
+        m_Statistics  = std::make_shared<GeneratorDataStatistics>(m_AppState);
+        m_FieldSolver = std::make_shared<BiomeFilterFieldSolver>(m_AppState);
     }
 
     void BiomeFilterStack::Resize(size_t dataSize, int resolution)
@@ -281,6 +282,68 @@ namespace tf3d::generators
         shader->SetMemoryBarrier();
     }
 
+    void BiomeFilterStack::ComputeFieldStatistics(const RuntimeState &runtime,
+                                                  const BiomeFilter &filter, const BiomeFilter::State &state,
+                                                  const GenerationContext &context,
+                                                  GeneratorData *input)
+    {
+        float requestedPercentile = -1.0f;
+        if (filter.NeedsHistogram()) {
+            const std::string percentileParameter = filter.GetRequestedPercentileParameter();
+            if (!percentileParameter.empty() && state.values.GetDataStore().Contains(percentileParameter)) {
+                requestedPercentile = state.values.GetDataStore().At(percentileParameter).Get(-1.0f);
+            }
+        }
+        runtime.statistics->Compute(input,
+                                    context.tileResolution,
+                                    runtime.statisticsSampleStride,
+                                    filter.NeedsHistogram(),
+                                    requestedPercentile,
+                                    context.gpuWorkgroupSize);
+    }
+
+    void BiomeFilterStack::RunFieldSolver(const RuntimeState &runtime,
+                                          const BiomeFilter &filter, const BiomeFilter::State &state,
+                                          const GenerationContext &context,
+                                          GeneratorData *input, GeneratorData *output)
+    {
+        if (state.strength <= 0.0f) {
+            input->CopyTo(output);
+            return;
+        }
+        if (runtime.fieldSolver == nullptr || runtime.statistics == nullptr || runtime.tempBuffers.empty() ||
+            !filter.NeedsFieldStatistics()) {
+            TF3D_LOG_ERROR("Filter '{}' needs one temporary field and min/max statistics to run the field solver.", filter.GetName());
+            input->CopyTo(output);
+            return;
+        }
+
+        ComputeFieldStatistics(runtime, filter, state, context, input);
+
+        GeneratorData *operation = runtime.tempBuffers.front().get();
+        const auto result        = runtime.fieldSolver->Run({
+            filter,
+            state,
+            context,
+            runtime.statistics.get(),
+            FieldStatisticsBinding,
+            input,
+            operation,
+            [&](base::ComputeShader *shader, const nlohmann::json &bindings) {
+                SetPassUniforms(filter, state, shader, bindings);
+            },
+        });
+        if (result == BiomeFilterFieldSolver::Result::Cancelled) {
+            return;
+        }
+        if (result == BiomeFilterFieldSolver::Result::Failed) {
+            input->CopyTo(output);
+            return;
+        }
+        RunMergePhase(runtime.statistics.get(), filter, state, context,
+                      nlohmann::json{{"Phase", "Merge"}}, input, operation, output);
+    }
+
     void BiomeFilterStack::RunFilter(const RuntimeState &runtime,
                                      const BiomeFilter &filter, const BiomeFilter::State &state,
                                      const GenerationContext &context,
@@ -288,6 +351,11 @@ namespace tf3d::generators
                                      GeneratorData *output)
     {
         if (!context.IsCurrent()) {
+            return;
+        }
+
+        if (filter.GetImplementation() == BiomeFilterImplementation::FieldSolver) {
+            RunFieldSolver(runtime, filter, state, context, input, output);
             return;
         }
 
@@ -502,19 +570,7 @@ namespace tf3d::generators
                 return;
             }
 
-            float requestedPercentile = -1.0f;
-            if (filter.NeedsHistogram()) {
-                const std::string percentileParameter = filter.GetRequestedPercentileParameter();
-                if (!percentileParameter.empty() && state.values.GetDataStore().Contains(percentileParameter)) {
-                    requestedPercentile = state.values.GetDataStore().At(percentileParameter).Get(-1.0f);
-                }
-            }
-            runtime.statistics->Compute(input,
-                                        context.tileResolution,
-                                        runtime.statisticsSampleStride,
-                                        filter.NeedsHistogram(),
-                                        requestedPercentile,
-                                        context.gpuWorkgroupSize);
+            ComputeFieldStatistics(runtime, filter, state, context, input);
             if (!context.IsCurrent()) {
                 return;
             }
@@ -654,6 +710,7 @@ namespace tf3d::generators
         runtime->resultA                = m_ResultA;
         runtime->resultB                = m_ResultB;
         runtime->statistics             = m_Statistics;
+        runtime->fieldSolver            = m_FieldSolver;
         runtime->statisticsSampleStride = m_StatisticsSampleStride;
         runtime->filters.reserve(m_Filters.size());
         for (const auto &filter : m_Filters) {
@@ -676,6 +733,7 @@ namespace tf3d::generators
         if (state == nullptr || context == nullptr || baseResult == nullptr ||
             state->runtime == nullptr || state->value.filters.empty()) {
             if (state != nullptr) {
+                m_FieldSolver->ReleaseUnusedStorage();
                 m_State.MarkProcessed(state->revision);
             }
             return;
@@ -712,6 +770,7 @@ namespace tf3d::generators
             applied = true;
         }
 
+        runtime.fieldSolver->ReleaseUnusedStorage();
         if (applied && current != baseResult) {
             glMemoryBarrier(GL_ALL_BARRIER_BITS);
             current->CopyTo(baseResult);

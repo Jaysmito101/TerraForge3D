@@ -3,6 +3,7 @@
 #include "Base/RevisionTracker.h"
 #include "Generators/Filters/BiomeFilter.h"
 #include "Generators/Filters/BiomeFilterCatalog.h"
+#include "Generators/Filters/Solver/BiomeFilterFieldSolver.h"
 #include "Generators/GeneratorDataStatistics.h"
 #include "Generators/GenerationContext.h"
 
@@ -83,6 +84,7 @@ namespace tf3d::generators
             std::shared_ptr<GeneratorData> resultA;
             std::shared_ptr<GeneratorData> resultB;
             std::shared_ptr<GeneratorDataStatistics> statistics;
+            std::shared_ptr<BiomeFilterFieldSolver> fieldSolver;
             int statisticsSampleStride = 4;
         };
 
@@ -92,6 +94,14 @@ namespace tf3d::generators
                        const BiomeFilter &filter, const BiomeFilter::State &state,
                        const GenerationContext &context,
                        GeneratorData *input, GeneratorData *output);
+        void RunFieldSolver(const RuntimeState &runtime,
+                            const BiomeFilter &filter, const BiomeFilter::State &state,
+                            const GenerationContext &context,
+                            GeneratorData *input, GeneratorData *output);
+        void ComputeFieldStatistics(const RuntimeState &runtime,
+                                    const BiomeFilter &filter, const BiomeFilter::State &state,
+                                    const GenerationContext &context,
+                                    GeneratorData *input);
         void RunPhase(GeneratorDataStatistics *statistics,
                       const BiomeFilter &filter, const BiomeFilter::State &state,
                       const GenerationContext &context,
@@ -119,6 +129,7 @@ namespace tf3d::generators
         std::shared_ptr<GeneratorData> m_ResultA;
         std::shared_ptr<GeneratorData> m_ResultB;
         std::shared_ptr<GeneratorDataStatistics> m_Statistics;
+        std::shared_ptr<BiomeFilterFieldSolver> m_FieldSolver;
         std::vector<std::shared_ptr<BiomeFilter>> m_Filters;
 
         size_t m_DataSize            = 0;
