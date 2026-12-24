@@ -54,8 +54,9 @@ float tf3d_shape_fbm(vec2 domain, float density, int octaves, float lacunarity, 
 	for (int i = 0; i < clamp(octaves, 1, 16); ++i)
 	{
 		float weight = tf3d_shape_octave_weight(density);
-		if (weight > 0.0f)
+		if (weight > 0.0f) {
 			value += tf3d_shape_noise(domain, seed + float(i) * 11.73f) * amplitude * weight;
+		}
 		total += amplitude;
 		amplitude *= decay;
 		domain = TF3D_OCTAVE_ROTATION * domain * spacing + vec2(17.13f, 9.71f);
