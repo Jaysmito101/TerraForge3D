@@ -110,7 +110,7 @@ namespace tf3d::inspector
         bool LoadConfig(const nlohmann::json &config);
         std::optional<std::string> GetShaderUniformDeclarations(std::string *error = nullptr) const;
         static void ApplyToShader(tf3d::base::ShaderCore &shader,
-                                  const CustomInspectorValue &value,
+                                  CustomInspectorValueType type,
                                   const CustomInspectorValue::ConstStoreView &stored,
                                   std::string_view uniformName,
                                   const CustomInspectorShaderOptions &options = {});
