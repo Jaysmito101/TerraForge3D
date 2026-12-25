@@ -23,7 +23,7 @@ void main()
 
 	if (!u_HasHeightmap)
 	{
-		writeOutput(coordinate, 1.0e20f);
+		writeOutput(coordinate, sampleInput(coordinate));
 		return;
 	}
 
@@ -38,7 +38,7 @@ void main()
 	float coverage = feather > 0.0001f ? smoothstep(0.0f, feather, edgeDistance) : step(0.0f, edgeDistance);
 	if (coverage <= 0.0001f)
 	{
-		writeOutput(coordinate, 1.0e20f);
+		writeOutput(coordinate, sampleInput(coordinate));
 		return;
 	}
 
