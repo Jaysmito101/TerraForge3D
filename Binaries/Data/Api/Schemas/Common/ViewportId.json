@@ -1,5 +1,0 @@
-{
-  "type": "integer",
-  "minimum": 1,
-  "description": "Viewport ID to target. Use List viewports to discover visible IDs."
-}

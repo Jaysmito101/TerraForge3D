@@ -1,5 +1,0 @@
-{
-  "type": "string",
-  "pattern": "^(0|[1-9][0-9]*)$",
-  "description": "Unsigned generation revision encoded as a decimal string."
-}

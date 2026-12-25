@@ -1,7 +1,0 @@
-{
-  "$include": "Common/Object.json",
-  "properties": {
-    "State": { "$include": "Operations/Lights/State.json" }
-  },
-  "required": ["State"]
-}
