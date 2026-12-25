@@ -1,0 +1,17 @@
+{
+  "$include": "Common/Operation.json",
+  "Name": "tf3d.renderer.image.get_state",
+  "Method": "GET",
+  "Path": "/api/v1/scene/image",
+  "Title": "Get image settings",
+  "Description": "Return the current image settings: exposure, tone mapping, contrast, bloom, vignette, edge blur, and grain.",
+  "InputSchema": {
+    "$include": "Operations/PostProcess/GetState.json"
+  },
+  "Annotations": {
+    "readOnlyHint": true
+  },
+  "Flags": [
+    "ReadOnly"
+  ]
+}
