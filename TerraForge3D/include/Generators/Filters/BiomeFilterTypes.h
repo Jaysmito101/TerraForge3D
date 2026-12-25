@@ -7,12 +7,6 @@
 namespace tf3d::generators
 {
 
-    enum class BiomeFilterImplementation {
-        Unknown,
-        PhaseChain,
-        FieldSolver,
-    };
-
     enum class BiomeFilterMergeMode {
         Override,
         Add,
@@ -20,17 +14,6 @@ namespace tf3d::generators
         Multiply,
         Blend,
     };
-
-    inline constexpr BiomeFilterImplementation BiomeFilterImplementationFromString(std::string_view value) noexcept
-    {
-        if (value == "PhaseChain") {
-            return BiomeFilterImplementation::PhaseChain;
-        }
-        if (value == "FieldSolver") {
-            return BiomeFilterImplementation::FieldSolver;
-        }
-        return BiomeFilterImplementation::Unknown;
-    }
 
     inline constexpr BiomeFilterMergeMode BiomeFilterMergeModeFromString(std::string_view value) noexcept
     {

@@ -91,17 +91,9 @@ namespace tf3d::generators
         {
             return m_Definition->GetID();
         }
-        inline BiomeFilterImplementation GetImplementation() const
-        {
-            return m_Definition->GetImplementation();
-        }
         inline std::shared_ptr<BiomeFilterDefinition> GetDefinition() const
         {
             return m_Definition;
-        }
-        inline const inspector::CustomInspectorValue *FindParameterMetadata(const std::string &name) const
-        {
-            return m_Inspector == nullptr ? nullptr : m_Inspector->Root().Find(name);
         }
         inline bool NeedsFieldStatistics() const
         {
@@ -124,11 +116,6 @@ namespace tf3d::generators
             return m_MaskLayer.get();
         }
         void PublishMaskState();
-        inline base::ComputeShader *GetPhaseShader(data::ApplicationState *appState,
-                                                   const std::string &phase) const
-        {
-            return m_Definition->GetPhaseShader(appState, phase);
-        }
 
     private:
         State CaptureState() const;

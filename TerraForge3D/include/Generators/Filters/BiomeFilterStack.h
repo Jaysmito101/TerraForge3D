@@ -3,7 +3,7 @@
 #include "Base/RevisionTracker.h"
 #include "Generators/Filters/BiomeFilter.h"
 #include "Generators/Filters/BiomeFilterCatalog.h"
-#include "Generators/Filters/Solver/BiomeFilterFieldSolver.h"
+#include "Generators/Filters/Execution/FilterRunner.h"
 #include "Generators/GeneratorDataStatistics.h"
 #include "Generators/GenerationContext.h"
 
@@ -80,11 +80,10 @@ namespace tf3d::generators
     private:
         struct RuntimeState {
             std::vector<std::shared_ptr<BiomeFilter>> filters;
-            std::vector<std::shared_ptr<GeneratorData>> tempBuffers;
             std::shared_ptr<GeneratorData> resultA;
             std::shared_ptr<GeneratorData> resultB;
             std::shared_ptr<GeneratorDataStatistics> statistics;
-            std::shared_ptr<BiomeFilterFieldSolver> fieldSolver;
+            std::shared_ptr<FilterRunner> runner;
             int statisticsSampleStride = 4;
         };
 
@@ -94,42 +93,17 @@ namespace tf3d::generators
                        const BiomeFilter &filter, const BiomeFilter::State &state,
                        const GenerationContext &context,
                        GeneratorData *input, GeneratorData *output);
-        void RunFieldSolver(const RuntimeState &runtime,
-                            const BiomeFilter &filter, const BiomeFilter::State &state,
-                            const GenerationContext &context,
-                            GeneratorData *input, GeneratorData *output);
         void ComputeFieldStatistics(const RuntimeState &runtime,
                                     const BiomeFilter &filter, const BiomeFilter::State &state,
                                     const GenerationContext &context,
                                     GeneratorData *input);
-        void RunPhase(GeneratorDataStatistics *statistics,
-                      const BiomeFilter &filter, const BiomeFilter::State &state,
-                      const GenerationContext &context,
-                      const nlohmann::json &pass,
-                      GeneratorData *input, GeneratorData *output, GeneratorData *reference);
-        void RunMergePhase(GeneratorDataStatistics *statistics,
-                           const BiomeFilter &filter, const BiomeFilter::State &state,
-                           const GenerationContext &context,
-                           const nlohmann::json &merge,
-                           GeneratorData *input, GeneratorData *operation, GeneratorData *output);
-        void SetPassUniforms(const BiomeFilter &filter,
-                             const BiomeFilter::State &state,
-                             base::ComputeShader *shader,
-                             const nlohmann::json &bindings);
-        void BindFieldStatistics(GeneratorDataStatistics *statistics,
-                                 const BiomeFilter &filter,
-                                 base::ComputeShader *shader);
-        void EnsureTempBufferCount(size_t count);
-
-        static constexpr int FieldStatisticsBinding = 4;
 
         data::ApplicationState *m_AppState = nullptr;
         std::shared_ptr<BiomeFilterCatalog> m_Catalog;
-        std::vector<std::shared_ptr<GeneratorData>> m_TempBuffers;
         std::shared_ptr<GeneratorData> m_ResultA;
         std::shared_ptr<GeneratorData> m_ResultB;
         std::shared_ptr<GeneratorDataStatistics> m_Statistics;
-        std::shared_ptr<BiomeFilterFieldSolver> m_FieldSolver;
+        std::shared_ptr<FilterRunner> m_Runner;
         std::vector<std::shared_ptr<BiomeFilter>> m_Filters;
 
         size_t m_DataSize            = 0;
