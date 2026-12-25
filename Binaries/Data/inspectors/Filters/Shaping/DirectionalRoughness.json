@@ -4,57 +4,19 @@
   "Category": "Shaping",
   "Description": "Adds band-limited fractal Perlin detail along the chosen angle, scaled by local uphill slope.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Roughness": "generation/filters/shaping/directional_roughness/directional_roughness",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Roughness",
-          "Type": "Field"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/directional_roughness/directional_roughness",
+        "Uniforms": {
+          "u_DirectionAngle": "Direction.Angle",
+          "u_Feather": "Direction.Feather",
+          "u_Frequency": "Detail.Frequency",
+          "u_Octaves": "Detail.Octaves",
+          "u_Strength": "Detail.Strength"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Roughness",
-          "Input": "Current",
-          "Output": "Roughness",
-          "Uniforms": {
-            "u_DirectionAngle": {
-              "Parameter": "Direction.Angle"
-            },
-            "u_Feather": {
-              "Parameter": "Direction.Feather"
-            },
-            "u_Frequency": {
-              "Parameter": "Detail.Frequency"
-            },
-            "u_Octaves": {
-              "Parameter": "Detail.Octaves"
-            },
-            "u_Strength": {
-              "Parameter": "Detail.Strength"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Roughness",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

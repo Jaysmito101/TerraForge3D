@@ -4,54 +4,18 @@
   "Category": "Shaping",
   "Description": "Broadly expands local highs or lows with a smooth, circular-neighborhood morphological pass.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Shape": "generation/filters/shaping/inflate_deflate/inflate_deflate",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Shaped",
-          "Type": "Field"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/inflate_deflate/inflate_deflate",
+        "Uniforms": {
+          "u_Mode": "Direction.Mode",
+          "u_Radius": "Direction.Radius",
+          "u_SlopeLimit": "Slope.SlopeLimit",
+          "u_SlopeSoftness": "Slope.SlopeSoftness"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Shape",
-          "Input": "Current",
-          "Output": "Shaped",
-          "Uniforms": {
-            "u_Mode": {
-              "Parameter": "Direction.Mode"
-            },
-            "u_Radius": {
-              "Parameter": "Direction.Radius"
-            },
-            "u_SlopeLimit": {
-              "Parameter": "Slope.SlopeLimit"
-            },
-            "u_SlopeSoftness": {
-              "Parameter": "Slope.SlopeSoftness"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Shaped",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

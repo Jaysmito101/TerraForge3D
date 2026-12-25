@@ -4,48 +4,13 @@
   "Category": "Shaping",
   "Description": "Applies a power curve followed by smoothstep, with an optional absolute-value step and no upward value overshoot.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Smoothen": "generation/filters/shaping/smoothen/smoothen",
-        "Merge": "generation/filters/common/merge"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/smoothen/smoothen",
+        "Uniforms": { "u_Exponent": "Smoothing.Smoothing", "u_Abs": "Smoothing.Abs" }
       }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Smoothened",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Smoothen",
-          "Input": "Current",
-          "Output": "Smoothened",
-          "Uniforms": {
-            "u_Exponent": {
-              "Parameter": "Smoothing.Smoothing"
-            },
-            "u_Abs": {
-              "Parameter": "Smoothing.Abs"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Smoothened",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

@@ -4,47 +4,13 @@
   "Category": "Shaping",
   "Description": "Applies a smooth Gaussian bell centered on the square region, preserving the center and attenuating terrain toward the edges.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Defaults": {
-      "MergeMode": "Multiply"
-    },
-    "Shaders": {
-      "Phases": {
-        "Dome": "generation/filters/shaping/dome/dome",
-        "Merge": "generation/filters/common/merge"
+    "Defaults": { "MergeMode": "Multiply" },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/dome/dome",
+        "Uniforms": { "u_CoreStrength": "Shape.CoreStrength", "u_Curvature": "Shape.Curvature" }
       }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Dome",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Dome",
-          "Input": "Current",
-          "Output": "Dome",
-          "Uniforms": {
-            "u_CoreStrength": {
-              "Parameter": "Shape.CoreStrength"
-            },
-            "u_Curvature": {
-              "Parameter": "Shape.Curvature"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Dome",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

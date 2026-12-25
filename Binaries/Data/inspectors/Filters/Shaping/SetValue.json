@@ -4,49 +4,13 @@
   "Category": "Shaping",
   "Description": "Creates a constant operation field. The standard merge stage then applies it using the selected strength, mask, and merge mode.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": true,
-      "RequestedPercentileParameter": "Value.Value"
-    },
-    "Shaders": {
-      "Phases": {
-        "Value": "generation/filters/shaping/set_value/set_value",
-        "Merge": "generation/filters/common/merge"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true, "RequestedPercentileParameter": "Value.Value" },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/set_value/set_value",
+        "Uniforms": { "u_Value": "Value.Value", "u_ValueMode": "Value.ValueMode" }
       }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Value",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Value",
-          "Input": "Current",
-          "Output": "Value",
-          "Uniforms": {
-            "u_Value": {
-              "Parameter": "Value.Value"
-            },
-            "u_ValueMode": {
-              "Parameter": "Value.ValueMode"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Value",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

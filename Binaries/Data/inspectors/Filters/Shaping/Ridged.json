@@ -4,63 +4,21 @@
   "Category": "Shaping",
   "Description": "Sharpens high terrain into narrower, ridge-like peaks while preserving each peak's maximum height.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Defaults": {
-      "MergeMode": "Override"
-    },
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Ridged": "generation/filters/shaping/ridged/ridged",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Ridged",
-          "Type": "Field"
+    "Defaults": { "MergeMode": "Override" },
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/ridged/ridged",
+        "Uniforms": {
+          "u_PeakThreshold": "Peaks.Threshold",
+          "u_Sharpness": "Peaks.Sharpness",
+          "u_Feather": "Peaks.Feather",
+          "u_NoiseFrequency": "Detail.Frequency",
+          "u_NoiseOctaves": "Detail.Octaves",
+          "u_DetailStrength": "Detail.DetailStrength"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Ridged",
-          "Input": "Current",
-          "Output": "Ridged",
-          "Uniforms": {
-            "u_PeakThreshold": {
-              "Parameter": "Peaks.Threshold"
-            },
-            "u_Sharpness": {
-              "Parameter": "Peaks.Sharpness"
-            },
-            "u_Feather": {
-              "Parameter": "Peaks.Feather"
-            },
-            "u_NoiseFrequency": {
-              "Parameter": "Detail.Frequency"
-            },
-            "u_NoiseOctaves": {
-              "Parameter": "Detail.Octaves"
-            },
-            "u_DetailStrength": {
-              "Parameter": "Detail.DetailStrength"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Ridged",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

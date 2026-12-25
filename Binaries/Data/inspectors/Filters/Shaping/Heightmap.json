@@ -4,79 +4,24 @@
   "Category": "Shaping",
   "Description": "Loads an image as a terrain field. The red channel is sampled across the full terrain area and can be scaled, offset, or inverted before merging.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Defaults": {
-      "MergeMode": "Override"
-    },
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Heightmap": "generation/filters/shaping/heightmap/heightmap",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Heightmap",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Heightmap",
-          "Input": "Current",
-          "Output": "Heightmap",
-          "Uniforms": {
-            "u_Heightmap": {
-              "Parameter": "Source.Heightmap",
-              "PresenceUniform": "u_HasHeightmap"
-            },
-            "u_HeightScale": {
-              "Parameter": "Blend.HeightScale"
-            },
-            "u_HeightOffset": {
-              "Parameter": "Blend.HeightOffset"
-            },
-            "u_FitToFieldRange": {
-              "Parameter": "Blend.FitToFieldRange"
-            },
-            "u_MapScale": {
-              "Parameter": "Source.MapScale"
-            },
-            "u_MapPosition": {
-              "Parameter": "Source.MapPosition"
-            },
-            "u_MapRotation": {
-              "Parameter": "Source.MapRotation"
-            },
-            "u_EdgeFeather": {
-              "Parameter": "Blend.EdgeFeather"
-            },
-            "u_Invert": {
-              "Parameter": "Blend.Invert"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Heightmap",
-        "Output": "Next",
+    "Defaults": { "MergeMode": "Override" },
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/heightmap/heightmap",
         "Uniforms": {
-          "u_InvalidOperationThreshold": {
-            "Value": 1000000000.0,
-            "Type": "Float"
-          }
+          "u_Heightmap": { "Parameter": "Source.Heightmap", "PresenceUniform": "u_HasHeightmap" },
+          "u_HeightScale": "Blend.HeightScale",
+          "u_HeightOffset": "Blend.HeightOffset",
+          "u_FitToFieldRange": "Blend.FitToFieldRange",
+          "u_MapScale": "Source.MapScale",
+          "u_MapPosition": "Source.MapPosition",
+          "u_MapRotation": "Source.MapRotation",
+          "u_EdgeFeather": "Blend.EdgeFeather",
+          "u_Invert": "Blend.Invert"
         }
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

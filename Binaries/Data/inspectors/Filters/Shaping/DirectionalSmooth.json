@@ -4,54 +4,18 @@
   "Category": "Shaping",
   "Description": "Smooths fine terrain variation along the chosen horizontal angle where that direction faces uphill.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Smooth": "generation/filters/shaping/directional_smooth/directional_smooth",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Smoothed",
-          "Type": "Field"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/directional_smooth/directional_smooth",
+        "Uniforms": {
+          "u_DirectionAngle": "Direction.Angle",
+          "u_Feather": "Direction.Feather",
+          "u_Radius": "Smoothing.Radius",
+          "u_Strength": "Smoothing.Strength"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Smooth",
-          "Input": "Current",
-          "Output": "Smoothed",
-          "Uniforms": {
-            "u_DirectionAngle": {
-              "Parameter": "Direction.Angle"
-            },
-            "u_Feather": {
-              "Parameter": "Direction.Feather"
-            },
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            },
-            "u_Strength": {
-              "Parameter": "Smoothing.Strength"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Smoothed",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

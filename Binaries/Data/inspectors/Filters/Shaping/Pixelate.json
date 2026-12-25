@@ -4,48 +4,13 @@
   "Category": "Shaping",
   "Description": "Quantizes terrain height into broad, stable levels to create stepped terrain and terraces.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": false
-    },
-    "Shaders": {
-      "Phases": {
-        "Pixelate": "generation/filters/shaping/pixelate/pixelate",
-        "Merge": "generation/filters/common/merge"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/pixelate/pixelate",
+        "Uniforms": { "u_Steps": "Terraces.Steps", "u_Offset": "Terraces.Offset" }
       }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Pixelated",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Pixelate",
-          "Input": "Current",
-          "Output": "Pixelated",
-          "Uniforms": {
-            "u_Steps": {
-              "Parameter": "Terraces.Steps"
-            },
-            "u_Offset": {
-              "Parameter": "Terraces.Offset"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Pixelated",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

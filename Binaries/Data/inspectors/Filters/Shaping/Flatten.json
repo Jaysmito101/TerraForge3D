@@ -4,55 +4,18 @@
   "Category": "Shaping",
   "Description": "Flattens terrain toward a histogram-selected, normalized, absolute, or local-neighborhood level.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": true,
-      "RequestedPercentileParameter": "Level.Target"
-    },
-    "Shaders": {
-      "Phases": {
-        "Flatten": "generation/filters/shaping/flatten/flatten",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Flattened",
-          "Type": "Field"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true, "RequestedPercentileParameter": "Level.Target" },
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/flatten/flatten",
+        "Uniforms": {
+          "u_Target": "Level.Target",
+          "u_TargetMode": "Level.TargetMode",
+          "u_Radius": "Level.Radius",
+          "u_LocalBlend": "Level.LocalBlend"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Flatten",
-          "Input": "Current",
-          "Output": "Flattened",
-          "Uniforms": {
-            "u_Target": {
-              "Parameter": "Level.Target"
-            },
-            "u_TargetMode": {
-              "Parameter": "Level.TargetMode"
-            },
-            "u_Radius": {
-              "Parameter": "Level.Radius"
-            },
-            "u_LocalBlend": {
-              "Parameter": "Level.LocalBlend"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Flattened",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

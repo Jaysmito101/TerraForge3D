@@ -4,55 +4,22 @@
   "Category": "Shaping",
   "Description": "Clips terrain values from the bottom or top with an IQ-style smooth minimum or maximum around the threshold.",
   "Runtime": {
-    "Implementation": "PhaseChain",
     "Statistics": {
       "NeedsMinMax": true,
       "NeedsHistogram": true,
       "RequestedPercentileParameter": "Threshold.Threshold"
     },
-    "Shaders": {
-      "Phases": {
-        "Clip": "generation/filters/shaping/clip/clip",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Clipped",
-          "Type": "Field"
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/clip/clip",
+        "Uniforms": {
+          "u_Threshold": "Threshold.Threshold",
+          "u_Side": "Direction.Side",
+          "u_Softness": "Threshold.Softness",
+          "u_ThresholdMode": "Threshold.ThresholdMode"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Clip",
-          "Input": "Current",
-          "Output": "Clipped",
-          "Uniforms": {
-            "u_Threshold": {
-              "Parameter": "Threshold.Threshold"
-            },
-            "u_Side": {
-              "Parameter": "Direction.Side"
-            },
-            "u_Softness": {
-              "Parameter": "Threshold.Softness"
-            },
-            "u_ThresholdMode": {
-              "Parameter": "Threshold.ThresholdMode"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Clipped",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

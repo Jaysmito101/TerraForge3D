@@ -4,50 +4,17 @@
   "Category": "Warping",
   "Description": "Twists terrain around a normalized center with a radius-limited circular warp.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Shaders": {
-      "Phases": {
-        "Warp": "generation/filters/shaping/swirl/swirl",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "Swirled",
-          "Type": "Field"
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/swirl/swirl",
+        "Uniforms": {
+          "u_Center": "Warp.Center",
+          "u_Turns": "Warp.Turns",
+          "u_Radius": "Warp.Radius",
+          "u_Falloff": "Warp.Falloff"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Warp",
-          "Input": "Current",
-          "Output": "Swirled",
-          "Uniforms": {
-            "u_Center": {
-              "Parameter": "Warp.Center"
-            },
-            "u_Turns": {
-              "Parameter": "Warp.Turns"
-            },
-            "u_Radius": {
-              "Parameter": "Warp.Radius"
-            },
-            "u_Falloff": {
-              "Parameter": "Warp.Falloff"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Swirled",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,
