@@ -259,9 +259,9 @@ invalid JSON, and cycles are errors. Resolve includes before relying on
 ## Filter metadata and execution
 
 Filters are data-defined GPU operations. The filter catalog registers their
-identity, shader phases, execution graph, and inspector controls. The generic
-filter executor then runs the same pipeline for every definition, so adding a
-normal filter does not require a new C++ class or a new dispatch branch.
+identity, steps, and inspector controls. One runner executes every definition,
+from a single-pass blur to a river simulation, so adding a filter does not
+require C++.
 
 The files are split by responsibility:
 
@@ -275,7 +275,7 @@ Data/
   shaders/
     generation/filters/
       common/                         # shared field and merge shaders
-      denoise/box_blur/blur.glsl      # filter phase shader
+      denoise/box_blur/blur.glsl      # filter shader
       shaping/curve/curve.glsl
 ```
 
@@ -300,275 +300,172 @@ The filter `ID` is the stable saved-project identifier; change its display
 
 ### Filter definition schema
 
-This is the complete shape of a phase-chain filter. Optional objects can be
-omitted when they have no entries, but a usable filter needs at least one
-operation pass, a merge phase, and the corresponding shader paths.
-
 ```json
 {
-  "ID": "box_blur",
-  "Name": "Box Blur",
+  "ID": "gaussian_smooth",
+  "Name": "Gaussian Smooth",
   "Category": "Denoise",
   "Description": "Short help text shown above the filter controls.",
 
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Defaults": {
-      "MergeMode": "Blend"
-    },
-    "Statistics": {
-      "NeedsMinMax": false,
-      "NeedsHistogram": false,
-      "RequestedPercentileParameter": "Section.Parameter"
-    },
-    "Shaders": {
-      "Phases": {
-        "Operation": "generation/filters/denoise/box_blur/blur",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        { "Name": "Operation", "Type": "Field" }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Operation",
-          "Input": "Current",
-          "Output": "Operation",
-          "Uniforms": {}
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Operation",
-        "Output": "Next"
-      }
-    }
-  },
-
-  "Inspector": {
-    "ShowResetButton": true,
-    "Sections": [
+    "Steps": [
       {
-        "Name": "Settings",
-        "Label": "Settings",
-        "Params": []
+        "Repeat": "Smoothing.Iterations",
+        "Steps": [
+          {
+            "Shader": "generation/filters/denoise/gaussian_smooth/blur",
+            "Uniforms": { "u_Axis": 0, "u_Radius": "Smoothing.Radius" }
+          },
+          {
+            "Shader": "generation/filters/denoise/gaussian_smooth/blur",
+            "Uniforms": { "u_Axis": 1, "u_Radius": "Smoothing.Radius" }
+          }
+        ]
       }
     ]
-  }
-}
-```
-
-#### Fixed runtime metadata
-
-These fields are interpreted by the C++ filter runtime and have a fixed
-meaning:
-
-| Path | Type | Meaning |
-| --- | --- | --- |
-| `Runtime.Implementation` | enum string | `PhaseChain` for ordinary filters, or `FieldSolver` for simulations (see [Field solver execution](#field-solver-execution)). A new backend requires C++ changes. |
-| `Runtime.Defaults.MergeMode` | enum string | `Override`, `Add`, `Subtract`, `Multiply`, or `Blend`; defaults to `Blend`. |
-| `Runtime.Statistics.NeedsMinMax` | bool | Requests field min/max statistics before execution. |
-| `Runtime.Statistics.NeedsHistogram` | bool | Requests histogram statistics before execution. |
-| `Runtime.Statistics.RequestedPercentileParameter` | string | Inspector path whose value supplies the requested percentile, for example `Level.Target`. |
-| `Runtime.Shaders.Phases` | object | Maps logical phase names to shader paths. |
-| `Runtime.Resources.Temps[].Type` | enum string | Currently `Field`; each entry declares a reusable temporary field. |
-
-Shader paths are relative to `Data/shaders` and normally omit the `.glsl`
-extension. Phase names are logical identifiers: every `Execution` pass must
-refer to a name declared in `Shaders.Phases`.
-
-`Resources.Temps` names are local to the filter execution graph. The executor
-also provides these built-in resources without declaring them:
-
-| Resource | Meaning |
-| --- | --- |
-| `Current` | The field entering this filter. |
-| `Next` | The filter's output field. |
-| `Output` | Alias for the output field used by pass validation. |
-| `IterationResult` | Result of a ping-pong iteration; available only with `IterationMode: "PingPong"`. |
-
-#### Execution metadata
-
-`Execution.Passes` is the main operation sequence. A pass has this shape:
-
-```json
-{
-  "Phase": "Operation",
-  "Input": "Current",
-  "Output": "Operation",
-  "Reference": "Original",
-  "Uniforms": {
-    "u_Radius": {
-      "Parameter": "Settings.Radius"
-    },
-    "u_Axis": {
-      "Value": 0,
-      "Type": "Int"
-    }
-  }
-}
-```
-
-`Input`, `Output`, and optional `Reference` must name built-in or declared
-resources. `Reference` is useful for passes that need the original field while
-another field is being iterated. `PostPasses` has the same pass format and runs
-after the main passes or after a ping-pong loop.
-
-The optional iteration fields are:
-
-| Field | Meaning |
-| --- | --- |
-| `IterationMode` | Set to `PingPong` to repeat one operation pass between two temporary fields. |
-| `IterationBuffers` | Exactly two different resource names used alternately by the loop. |
-| `IterationsParameter` | Inspector path containing the iteration count. The executor clamps it to `[0, 64]`. |
-| `UseOriginalInput` | For ping-pong filters, use `Current` as the fallback reference for every iteration. |
-| `Setup` | Optional pass that initializes the first iteration buffer. |
-| `PostPasses` | Optional passes applied after the main operation. |
-
-Ping-pong execution currently supports exactly one operation pass. Its `Input`
-and `Output` describe the first iteration; later ones alternate between the two
-iteration buffers.
-
-A typical multi-pass filter such as a separable blur instead uses several ordinary
-`Passes`, with each pass writing to the next logical temporary resource. When
-`IterationsParameter` repeats them, the first pass of each later round reads the
-output of the last pass, so the first and last pass must write different resources.
-
-`Execution.Merge` is required for every filter:
-
-```json
-{
-  "Phase": "Merge",
-  "Input": "Current",
-  "Operation": "Operation",
-  "Output": "Next",
-  "Uniforms": {
-    "u_InvalidOperationThreshold": {
-      "Value": 1000000.0,
-      "Type": "Float"
-    }
-  }
-}
-```
-
-The common merge shader combines the original input and operation result using
-the filter's C++-owned `Strength`, `MergeMode`, and optional mask. A strength
-of zero is an identity operation. The common UI controls `Enabled`,
-`Strength`, `Merge mode`, `Use mask`, and `Invert mask` are owned by
-`BiomeFilter`; do not duplicate them inside `Inspector.Sections`.
-
-### Field solver execution
-
-`"Implementation": "FieldSolver"` runs a simulation: a list of passes repeated
-for a user-selected number of iterations over several fields, such as bed,
-water, and sediment. The erosion filters use it. Everything outside
-`Execution` is the same as for a phase chain, with three requirements:
-
-- `Shaders.Phases` declares `Initialize`, `Resolve`, and `Merge`. Use
-  `generation/filters/erosion/common/initialize`,
-  `generation/filters/erosion/common/resolve`, and
-  `generation/filters/common/merge`.
-- `Resources.Temps` declares one field, which receives the resolved height.
-- `Statistics.NeedsMinMax` is `true`.
-
-```json
-"Execution": {
-  "IterationsParameter": "Erosion.Iterations",
-  "ResolutionParameter": "Grid.Detail",
-  "Uniforms": {
-    "u_Relief": { "Parameter": "Grid.Relief" }
   },
-  "Fields": [
-    { "Name": "Water", "Format": "R32F", "DoubleBuffered": true }
-  ],
-  "Operators": [
-    { "$include": "../Operators/Channels.json", "Outputs": { "Channels": "Strength" } }
-  ],
-  "Setup": [],
-  "Steps": [
-    { "Phase": "Flow", "Reads": ["Bed", "Channels"], "Writes": ["Water"] },
-    { "Phase": "Slump", "Every": 4, "Updates": ["Bed"] }
-  ],
-  "Finish": []
+
+  "Inspector": { "Sections": [] }
 }
 ```
 
-| Field | Meaning |
+| `Runtime` entry | Meaning |
 | --- | --- |
-| `IterationsParameter` | Inspector path of the iteration count, clamped to `[0, 4096]`. |
-| `ResolutionParameter` | Inspector path of the solver grid size. Zero, or a value above the terrain resolution, uses the terrain resolution. |
-| `StepsPerIterationAt512` | Optional. Runs this many steps per iteration on a 512 grid, scaled with the grid size. Needed by explicit flow, whose time step shrinks with the cell. |
-| `Uniforms` | Bindings shared by every pass, in the usual uniform format. |
-| `Fields` | Extra fields, cleared to zero. A double-buffered field can be read and written by the same pass. |
-| `Fields[].Format` | `R16F`, `R32F`, `RG16F`, `RG32F`, `RGBA16F`, `RGBA32F`, `R8UI`, or `R32UI`. |
-| `Operators` | Optional. Reusable groups of passes that derive read-only fields, described below. |
-| `Setup`, `Steps`, `Finish` | Passes that run once before, on every step, and once after. |
+| `Steps` | Required. What the filter does, from top to bottom. |
+| `Uniforms` | Optional. Shader values shared by every step. See [Uniform bindings](#uniform-bindings). |
+| `Fields` | Optional. Extra textures by name, for example `{ "Water": "RG32F" }`. |
+| `Resolution` | Optional. Size of the `Fields` grid. Zero, or a value above the terrain resolution, uses the terrain resolution. |
+| `Defaults.MergeMode` | `Override`, `Add`, `Subtract`, `Multiply`, or `Blend` (default). |
+| `Statistics.NeedsMinMax` | Computes the field minimum and maximum before the filter runs. |
+| `Statistics.NeedsHistogram` | Also computes the histogram and its percentiles. |
+| `Statistics.RequestedPercentileParameter` | Inspector path whose value supplies one extra percentile, for example `Level.Target`. |
 
-`Bed` is always available: a double-buffered `RG32F` field that holds the
-current height and the original height. A pass binds `Reads` to texture units
-from zero, then `Writes` followed by `Updates` to image units from zero.
-`Updates` are modified in place. Passes also receive `u_Resolution`,
-`u_TerrainResolution`, `u_Step`, `u_Repeat`, and `u_Stride`.
+#### Steps
 
-Every pass, in a filter or in an operator, accepts these fields:
+There are three kinds of step:
 
-| Field | Meaning |
+| Step | Meaning |
 | --- | --- |
-| `Phase` or `Shader` | A phase from `Shaders.Phases`, or a shader path. Shared operators use `Shader`, so filters do not have to declare their phases. |
-| `Every` | `Steps` only. Runs on the last of every N steps. |
-| `Repeat` | Runs the pass several times in a row, with `u_Repeat` counting from zero. `4` repeats four times. `{ "First": 16, "Count": 4 }` repeats 16 times on the first run and 4 on later ones. `{ "HalveFrom": 64 }` starts with a `u_Stride` of resolution / 64 and halves it on each repeat down to 1. |
-| `Dispatch` | `Grid` (default) runs one invocation per texel. `Lines` runs one per row or column. The work group size is read from the shader. |
-| `Uniforms` | Bindings for this pass only. They override those of the operator, which override those of the filter. |
-| `Cost` | Work relative to one visit per texel, 1 by default. Raise it for shaders that walk long distances, so the solver submits smaller batches and can cancel in time. |
+| `{ "Shader": ... }` | A pass: runs a shader once. |
+| `{ "Repeat": ..., "Steps": [...] }` | A loop: runs its steps several times. |
+| `{ "Steps": [...] }` | A group: runs its steps with their own private fields. See [Groups](#groups). |
 
-`Every`, `Repeat`, `Cost`, and an operator's `Interval` take a number, an
-inspector value (`{ "Parameter": "Erosion.Quality" }`), or an operator setting
-(`{ "Setting": "SpreadDivisor" }`).
+**A loop builds on itself.** Each round starts from what the previous round
+left behind. Only a new run of the filter starts again from `Input`.
 
-#### Operators
+The system provides two fields. `Input` is the terrain entering the filter and
+is read-only. `Output` starts as `Input`, and at least one pass must write it.
+After the last step, the runner merges `Output` with `Input`, using the
+`Strength`, `Merge mode`, and mask that every filter has. Do not add those
+controls to `Inspector.Sections`.
 
-An operator derives fields from other fields, such as drainage from the bed.
-It is plain JSON and shaders. Shared ones live in `Filters/Operators`; include
-one and override what differs:
+A pass that names no fields reads the latest `Output` and writes the next one.
+That is all an ordinary filter needs.
+
+#### Fields
+
+A filter that tracks more than one quantity declares `Fields` and names what
+each pass uses:
 
 ```json
-"Operators": [
+"Resolution": "Grid.Detail",
+"Fields": { "Bed": "RG32F", "Water": "RG32F", "Flux": "RGBA16F" },
+"Steps": [
+  { "Shader": "generation/filters/erosion/common/initialize", "Reads": ["Input"], "Writes": ["Bed"] },
+  { "Shader": "generation/filters/erosion/runoff/rain", "Writes": ["Water"] },
   {
-    "$include": "../Operators/Channels.json",
-    "Inputs": { "Surface": "Bed" },
-    "Outputs": { "Channel": "Strength" },
-    "Interval": 64,
-    "Settings": { "SpreadDivisor": 16 }
-  }
+    "Repeat": "Erosion.Iterations",
+    "StepsPerIterationAt512": 4,
+    "Steps": [
+      { "Shader": "generation/filters/erosion/runoff/flow", "Reads": ["Bed", "Water"], "Updates": ["Flux"] },
+      { "Shader": "generation/filters/erosion/runoff/transport", "Reads": ["Flux"], "Updates": ["Bed", "Water"] },
+      { "Shader": "generation/filters/erosion/runoff/banks", "Reads": ["Bed", "Water"], "Writes": ["Bed"], "Every": 4 }
+    ]
+  },
+  { "Shader": "generation/filters/erosion/common/resolve", "Reads": ["Input", "Bed"], "Writes": ["Output"] }
 ]
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `Inputs` | Operator name to filter field. Read-only inside the operator. An input can be the output of an earlier operator. |
-| `Outputs` | Filter name to operator field. Read-only for the filter's passes. |
-| `Fields` | Fields private to the operator. They keep their contents between runs. |
-| `Interval` | Runs before step 0 and then before every Nth step. Zero runs it only once. |
-| `Settings` | Numbers that the operator's passes refer to with `Setting`. |
-| `Uniforms`, `Passes` | As for the filter. |
+Fields start at zero. The formats are `R16F`, `R32F`, `RG16F`, `RG32F`,
+`RGBA16F`, `RGBA32F`, `R8UI`, and `R32UI`.
 
-| Shared operator | Output |
+| Pass entry | Meaning |
+| --- | --- |
+| `Shader` | Path below `Data/shaders`, without `.glsl`. |
+| `Reads` | Up to four fields, bound to texture units from zero. |
+| `Writes` | Fields the pass replaces, bound to image units from zero. The shader must write every texel. A field can be in `Reads` and `Writes`: the shader reads the old version and writes the new one. |
+| `Updates` | Fields changed in place, bound to the image units after `Writes`. The shader can read them through the image. |
+| `Uniforms` | Values for this pass only. They override the shared ones. |
+| `Every` | Inside a loop only. Runs on the last of every N rounds. |
+| `Dispatch` | `Grid` (default) runs one invocation per texel. `Lines` runs one per row or column. The work group size is read from the shader. |
+| `Cost` | Work relative to one visit per texel, 1 by default. Raise it for shaders that walk long distances, so the runner submits smaller batches and can cancel in time. |
+
+A pass that writes `Output` covers the terrain grid and changes nothing else.
+Every other pass covers the `Resolution` grid. A filter with a `Resolution` must
+name the fields of every pass.
+
+| Loop entry | Meaning |
+| --- | --- |
+| `Repeat` | `4` repeats four times. `{ "First": 16, "Count": 4 }` repeats 16 times when the loop first runs, and 4 times on later runs within the same filter run. `{ "HalveFrom": 64 }` starts with a `u_Stride` of resolution / 64 and halves it on each round down to 1. Counts are clamped to `[0, 4096]`. |
+| `StepsPerIterationAt512` | Optional. Runs this many rounds per count on a 512 grid, scaled with the grid size. Needed by explicit flow, whose time step shrinks with the cell. |
+| `Every` | As for a pass. |
+
+`Resolution`, `Repeat`, `Every`, `Cost`, and `Interval` take a whole number, the
+path of an `Int` inspector parameter (`"Erosion.Iterations"`), or a group setting
+(`{ "Setting": "SpreadDivisor" }`).
+
+Every pass receives `u_Resolution`, `u_TerrainResolution`, `u_Step` (the round of
+the outermost loop), `u_Repeat` (the round of the innermost loop), and `u_Stride`.
+
+#### Groups
+
+A group derives fields from other fields, such as drainage from the bed. Shared
+groups live in `Filters/Operators`; include one before the pass that needs it and
+override what differs:
+
+```json
+{
+  "$include": "../Operators/Channels.json",
+  "Inputs": { "Surface": "Bed" },
+  "Outputs": { "Channel": "Strength" },
+  "Interval": 64,
+  "Settings": { "SpreadDivisor": 16 }
+}
+```
+
+| Group entry | Meaning |
+| --- | --- |
+| `Inputs` | Group name to outer field. Read-only inside the group, which sees no other outer field. |
+| `Outputs` | Outer name to group field. Read-only for the steps after the group. |
+| `Fields` | Fields private to the group. They keep their contents between rounds. |
+| `Interval` | Inside a loop only. Runs on the first round and then on every Nth. Zero runs it only on the first. |
+| `Settings` | Numbers that the group's steps refer to with `Setting`. |
+| `Uniforms`, `Steps` | As for the filter. |
+
+`Interval` and `Every` differ on purpose: a group prepares fields that the first
+round already needs, while `Every` waits until N rounds have passed.
+
+| Shared group | Output |
 | --- | --- |
 | `Channels.json` | `Strength`: channel strength, widened over the banks. Needs a `u_BankWidth` uniform. |
 | `Spill.json` | `Spill`: the lowest level at which water still drains. |
 
-A configuration error is logged with the filter's name, and the filter then
-passes the terrain through unchanged.
+#### Errors
 
-`Resolve` adds only the height *change* to the original terrain, so a coarse
-solver grid does not blur the detail of a high-resolution terrain. Detail below
-the solver grid fades where the erosion smoothed the ground. The solver
-stops between batches of passes when a newer edit supersedes the generation.
+The configuration is checked when the application starts. A filter with an unknown
+entry, field, or parameter, or with a pass that changes a read-only field, is left
+out of the catalog, and the log states the reason. A filter whose shader fails to
+load passes the terrain through unchanged. A valid filter that computes the wrong
+thing, such as writing water into `Output`, cannot be detected.
+
+#### Erosion filters
+
+They start with `erosion/common/initialize`, which converts the terrain to metres in
+`Bed` (current height in red, original height in green), and end with
+`erosion/common/resolve`. Both need `Statistics.NeedsMinMax`. `resolve` adds only the
+height *change* to the original terrain, so a coarse grid does not blur the detail of
+a high-resolution terrain. Detail below that grid fades where the erosion smoothed
+the ground.
 
 ### Shared shader helpers
 
@@ -614,32 +511,31 @@ void main()
 
 | Binding/uniform | Meaning |
 | --- | --- |
-| `InputData`, binding `0` | Read-only input field. |
-| `ReferenceData`, binding `1` | Optional reference field when a pass declares `Reference`. |
-| `OutputData`, binding `2` | Write-only operation output. |
-| `u_Resolution` | Working field width and height. |
-| `FieldStatisticsBuffer`, binding `4` | Optional statistics buffer when `Statistics` requests it. |
+| `InputData`, texture unit `0` | The field the pass reads. Use `sampleInput`. |
+| `OutputData`, image unit `0` | The field the pass writes. Use `writeOutput`. |
+| `u_Resolution` | Field width and height. |
+| `FieldStatisticsBuffer`, buffer binding `4` | Filled when `Statistics` requests it. |
 
-The executor dispatches every phase over the working square and inserts a
-memory barrier between phases. The common merge phase uses input binding `0`,
-operation binding `1`, output binding `2`, and the optional mask at binding
-`3`. Custom operation shaders should write every in-bounds pixel with
-`writeOutput`.
+Texture parameters are bound from texture unit `4`. The runner inserts the memory
+barriers between passes. A shader must write every in-bounds pixel.
 
 ### Uniform bindings
 
-`Execution.*.Uniforms` maps shader uniform names to either inspector values or
-constants. Parameter paths use the inspector section name followed by the
-parameter name:
+`Uniforms` maps shader uniform names to constants or inspector values. Text is
+always an inspector path: the section name followed by the parameter name.
 
 ```json
 "Uniforms": {
-  "u_Radius": { "Parameter": "Smoothing.Radius" },
-  "u_Enabled": { "Parameter": "Settings.Enabled" },
-  "u_Axis": { "Value": 0, "Type": "Int" },
-  "u_Color": { "Value": [1.0, 0.5, 0.0], "Type": "Vector3" }
+  "u_Radius": "Smoothing.Radius",
+  "u_Enabled": "Settings.Enabled",
+  "u_Axis": 0,
+  "u_Scale": 1.0,
+  "u_Color": [1.0, 0.5, 0.0]
 }
 ```
+
+The number format decides the type: write `1` for an `int` uniform and `1.0` for a
+`float` one. Lists of two to four numbers become vectors.
 
 Parameter bindings use the stored `CustomInspector` value type. Integers,
 floats, booleans, and vectors are uploaded directly. Texture parameters bind
@@ -664,17 +560,14 @@ Curve parameters upload the control-point array and a point-count uniform. Use
 ```
 
 The supported inspector parameter types and widgets are documented above in
-the generic schema. The parameter must exist in `Inspector.Sections`; a typo
-in a `Parameter` path silently leaves that uniform unset, so keep paths close
-to the corresponding section and verify them when adding a filter.
+the generic schema. The parameter must exist in `Inspector.Sections`. A misspelled
+*uniform* name is not detected and leaves the shader's default value.
 
 ### Adding a new filter
 
-For a normal phase-chain filter, use this workflow:
-
 1. Create a shader directory under
    `Data/shaders/generation/filters/<category>/<id>/`.
-2. Add one or more compute phase shaders. Include `field_common.glsl`, use the
+2. Add one or more compute shaders. Include `field_common.glsl`, use the
    standard bindings, and write the operation result to `OutputData`.
 3. Create a definition under
    `Data/inspectors/Filters/<Category>/<Name>.json` using the `Runtime` and
@@ -682,10 +575,8 @@ For a normal phase-chain filter, use this workflow:
 4. Add the definition to `Data/inspectors/Filters/Inspector.json` with a
    relative `$include` entry.
 5. Add inspector parameters under `Inspector.Sections` and bind them from
-   execution passes using paths such as `Settings.Radius`.
-6. Make sure every phase name, resource name, input, output, and parameter path
-   matches exactly.
-7. Build and start the application. The startup log should report the updated
+   `Uniforms` using paths such as `Settings.Radius`.
+6. Build and start the application. The startup log should report the updated
    filter-definition count; then exercise the filter with strength zero, full
    strength, a mask, and another filter before and after it in the stack.
 
@@ -699,36 +590,12 @@ one shader at `generation/filters/shaping/invert/invert.glsl`:
   "Category": "Shaping",
   "Description": "Moves the operation field toward its inverted value.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Shaders": {
-      "Phases": {
-        "Invert": "generation/filters/shaping/invert/invert",
-        "Merge": "generation/filters/common/merge"
+    "Steps": [
+      {
+        "Shader": "generation/filters/shaping/invert/invert",
+        "Uniforms": { "u_Amount": "Settings.Amount" }
       }
-    },
-    "Resources": {
-      "Temps": [
-        { "Name": "Inverted", "Type": "Field" }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Invert",
-          "Input": "Current",
-          "Output": "Inverted",
-          "Uniforms": {
-            "u_Amount": { "Parameter": "Settings.Amount" }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "Inverted",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,
@@ -783,8 +650,7 @@ Finally add it to the catalog:
 ```
 
 No filter-specific C++ is needed for this example. C++ changes are required
-only when introducing a new `Runtime.Implementation`, a new resource/pass
-semantic, or a new inspector value/widget type. In those cases update the
+only when introducing a new kind of step or a new inspector value/widget type. In those cases update the
 corresponding typed enum/struct or executor contract first; do not silently
 invent another JSON convention.
 
@@ -792,12 +658,9 @@ invent another JSON convention.
 
 - The definition is included by `Filters/Inspector.json`.
 - `ID` is unique and stable.
-- Every `Runtime.Shaders.Phases` path resolves to a `.glsl` file.
-- Every pass phase exists in `Shaders.Phases`.
-- Every pass resource exists in `Current`, `Next`, `Output`, or `Resources.Temps`.
-- Every `Parameter` path matches an inspector section and parameter.
-- The operation writes all in-bounds output pixels.
-- The merge phase writes the declared `Output` resource.
+- Every `Shader` path resolves to a `.glsl` file.
+- Every uniform name matches the shader.
+- Every shader writes all in-bounds pixels of the fields in `Writes`.
 - The filter behaves correctly at zero strength, full strength, and with a mask.
 - Shader validation uses TerraForge's include preprocessing and field-format
   define; running a raw GLSL validator directly on custom `#include` files is
