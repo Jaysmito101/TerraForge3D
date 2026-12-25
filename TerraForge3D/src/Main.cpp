@@ -300,13 +300,13 @@ namespace tf3d
             appState->eventManager->RaiseEvent("OnStartUpComplete");
 
 #ifdef TF3D_ENABLE_API
-            appState->apiServer = new api::ApiServer(appState, appState->constants.logsDir);
+            appState->apiServer       = new api::ApiServer(appState, appState->constants.logsDir);
+            appState->apiControlPanel = new ui::ApiControlPanel(appState);
             if (appState->apiEnabled && !appState->apiServer->Start()) {
                 TF3D_LOG_ERROR("Failed to start the TerraForge3D API server");
             } else if (!appState->apiEnabled) {
                 TF3D_LOG_INFO("TerraForge3D API server is disabled in the user config");
             }
-            appState->apiControlPanel = new ui::ApiControlPanel(appState);
 #endif
         }
 
