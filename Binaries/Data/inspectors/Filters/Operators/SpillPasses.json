@@ -1,16 +1,20 @@
 [
   {
-    "Shader": "generation/filters/erosion/drainage/sweep",
-    "Dispatch": "Lines",
     "Repeat": { "First": 16, "Count": 4 },
-    "Cost": 4,
-    "Reads": ["Surface"],
-    "Updates": ["Spill"]
+    "Steps": [
+      {
+        "Shader": "generation/filters/erosion/drainage/sweep",
+        "Dispatch": "Lines",
+        "Reads": ["Surface"],
+        "Updates": ["Spill"],
+        "Cost": 4
+      }
+    ]
   },
   {
-    "Shader": "generation/filters/erosion/drainage/relax",
     "Repeat": 4,
-    "Reads": ["Surface", "Spill"],
-    "Writes": ["Spill"]
+    "Steps": [
+      { "Shader": "generation/filters/erosion/drainage/relax", "Reads": ["Surface", "Spill"], "Writes": ["Spill"] }
+    ]
   }
 ]
