@@ -4,51 +4,17 @@
   "Category": "Denoise",
   "Description": "Relaxes each sample toward its four-neighbor average with a stability-limited step.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Shaders": {
-      "Phases": {
-        "Filter": "generation/filters/denoise/laplacian_smooth/laplacian",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "LaplacianA",
-          "Type": "Field"
-        },
-        {
-          "Name": "LaplacianB",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Filter",
-          "Input": "Current",
-          "Output": "LaplacianA",
-          "Uniforms": {
-            "u_Weight": {
-              "Parameter": "Smoothing.Weight"
-            }
+    "Steps": [
+      {
+        "Repeat": "Smoothing.Iterations",
+        "Steps": [
+          {
+            "Shader": "generation/filters/denoise/laplacian_smooth/laplacian",
+            "Uniforms": { "u_Weight": "Smoothing.Weight" }
           }
-        }
-      ],
-      "IterationMode": "PingPong",
-      "IterationBuffers": [
-        "LaplacianA",
-        "LaplacianB"
-      ],
-      "IterationsParameter": "Smoothing.Iterations",
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "IterationResult",
-        "Output": "Next"
+        ]
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

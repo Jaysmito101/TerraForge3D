@@ -4,54 +4,18 @@
   "Category": "Denoise",
   "Description": "Applies bilateral smoothing mainly to low-slope areas while protecting ridges and cliffs.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": true
-    },
-    "Shaders": {
-      "Phases": {
-        "Filter": "generation/filters/denoise/flat_area_smooth/bilateral_flat",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "FlatArea",
-          "Type": "Field"
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true },
+    "Steps": [
+      {
+        "Shader": "generation/filters/denoise/flat_area_smooth/bilateral_flat",
+        "Uniforms": {
+          "u_Radius": "Smoothing.Radius",
+          "u_RangeSigma": "Smoothing.RangeSigma",
+          "u_SlopeLimit": "Smoothing.SlopeLimit",
+          "u_SlopeSoftness": "Smoothing.SlopeSoftness"
         }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Filter",
-          "Input": "Current",
-          "Output": "FlatArea",
-          "Uniforms": {
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            },
-            "u_RangeSigma": {
-              "Parameter": "Smoothing.RangeSigma"
-            },
-            "u_SlopeLimit": {
-              "Parameter": "Smoothing.SlopeLimit"
-            },
-            "u_SlopeSoftness": {
-              "Parameter": "Smoothing.SlopeSoftness"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "FlatArea",
-        "Output": "Next"
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

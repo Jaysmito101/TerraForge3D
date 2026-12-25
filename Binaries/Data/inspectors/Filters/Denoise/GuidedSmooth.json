@@ -4,58 +4,18 @@
   "Category": "Denoise",
   "Description": "Uses a local linear model to smooth flat detail while retaining terrain edges.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Statistics": {
-      "NeedsMinMax": true,
-      "NeedsHistogram": true
-    },
-    "Shaders": {
-      "Phases": {
-        "Filter": "generation/filters/denoise/guided_smooth/guided",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "GuidedA",
-          "Type": "Field"
-        },
-        {
-          "Name": "GuidedB",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Filter",
-          "Input": "Current",
-          "Output": "GuidedA",
-          "Uniforms": {
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            },
-            "u_Epsilon": {
-              "Parameter": "Smoothing.Epsilon"
-            }
+    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true },
+    "Steps": [
+      {
+        "Repeat": "Smoothing.Iterations",
+        "Steps": [
+          {
+            "Shader": "generation/filters/denoise/guided_smooth/guided",
+            "Uniforms": { "u_Radius": "Smoothing.Radius", "u_Epsilon": "Smoothing.Epsilon" }
           }
-        }
-      ],
-      "IterationMode": "PingPong",
-      "IterationBuffers": [
-        "GuidedA",
-        "GuidedB"
-      ],
-      "IterationsParameter": "Smoothing.Iterations",
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "IterationResult",
-        "Output": "Next"
+        ]
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

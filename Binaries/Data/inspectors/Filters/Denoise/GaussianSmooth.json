@@ -4,64 +4,21 @@
   "Category": "Denoise",
   "Description": "Smooths the field with a separable Gaussian blur and merges the result back into the filter stack.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Shaders": {
-      "Phases": {
-        "Blur": "generation/filters/denoise/gaussian_smooth/blur",
-        "Merge": "generation/filters/common/merge"
-      }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "BlurA",
-          "Type": "Field"
-        },
-        {
-          "Name": "BlurB",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Blur",
-          "Input": "Current",
-          "Output": "BlurA",
-          "Uniforms": {
-            "u_Axis": {
-              "Value": 0,
-              "Type": "Int"
-            },
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            }
+    "Steps": [
+      {
+        "Repeat": "Smoothing.Iterations",
+        "Steps": [
+          {
+            "Shader": "generation/filters/denoise/gaussian_smooth/blur",
+            "Uniforms": { "u_Axis": 0, "u_Radius": "Smoothing.Radius" }
+          },
+          {
+            "Shader": "generation/filters/denoise/gaussian_smooth/blur",
+            "Uniforms": { "u_Axis": 1, "u_Radius": "Smoothing.Radius" }
           }
-        },
-        {
-          "Phase": "Blur",
-          "Input": "BlurA",
-          "Output": "BlurB",
-          "Uniforms": {
-            "u_Axis": {
-              "Value": 1,
-              "Type": "Int"
-            },
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            }
-          }
-        }
-      ],
-      "IterationsParameter": "Smoothing.Iterations",
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "BlurB",
-        "Output": "Next"
+        ]
       }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

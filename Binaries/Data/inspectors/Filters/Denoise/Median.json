@@ -4,51 +4,14 @@
   "Category": "Denoise",
   "Description": "Removes isolated spikes and pits while retaining strong terrain edges.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Shaders": {
-      "Phases": {
-        "Filter": "generation/filters/denoise/median/median",
-        "Merge": "generation/filters/common/merge"
+    "Steps": [
+      {
+        "Repeat": "Settings.Iterations",
+        "Steps": [
+          { "Shader": "generation/filters/denoise/median/median", "Uniforms": { "u_Radius": "Settings.Radius" } }
+        ]
       }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "MedianA",
-          "Type": "Field"
-        },
-        {
-          "Name": "MedianB",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Filter",
-          "Input": "Current",
-          "Output": "MedianA",
-          "Uniforms": {
-            "u_Radius": {
-              "Parameter": "Settings.Radius"
-            }
-          }
-        }
-      ],
-      "IterationMode": "PingPong",
-      "IterationBuffers": [
-        "MedianA",
-        "MedianB"
-      ],
-      "IterationsParameter": "Settings.Iterations",
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "IterationResult",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,

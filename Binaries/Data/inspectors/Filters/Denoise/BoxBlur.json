@@ -4,63 +4,16 @@
   "Category": "Denoise",
   "Description": "A fast uniform blur for inexpensive broad smoothing and mask cleanup.",
   "Runtime": {
-    "Implementation": "PhaseChain",
-    "Shaders": {
-      "Phases": {
-        "Blur": "generation/filters/denoise/box_blur/blur",
-        "Merge": "generation/filters/common/merge"
+    "Steps": [
+      {
+        "Shader": "generation/filters/denoise/box_blur/blur",
+        "Uniforms": { "u_Axis": 0, "u_Radius": "Smoothing.Radius" }
+      },
+      {
+        "Shader": "generation/filters/denoise/box_blur/blur",
+        "Uniforms": { "u_Axis": 1, "u_Radius": "Smoothing.Radius" }
       }
-    },
-    "Resources": {
-      "Temps": [
-        {
-          "Name": "BlurA",
-          "Type": "Field"
-        },
-        {
-          "Name": "BlurB",
-          "Type": "Field"
-        }
-      ]
-    },
-    "Execution": {
-      "Passes": [
-        {
-          "Phase": "Blur",
-          "Input": "Current",
-          "Output": "BlurA",
-          "Uniforms": {
-            "u_Axis": {
-              "Value": 0,
-              "Type": "Int"
-            },
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            }
-          }
-        },
-        {
-          "Phase": "Blur",
-          "Input": "BlurA",
-          "Output": "BlurB",
-          "Uniforms": {
-            "u_Axis": {
-              "Value": 1,
-              "Type": "Int"
-            },
-            "u_Radius": {
-              "Parameter": "Smoothing.Radius"
-            }
-          }
-        }
-      ],
-      "Merge": {
-        "Phase": "Merge",
-        "Input": "Current",
-        "Operation": "BlurB",
-        "Output": "Next"
-      }
-    }
+    ]
   },
   "Inspector": {
     "ShowResetButton": true,
