@@ -14,6 +14,17 @@ namespace tf3d::ui
     ApiControlPanel::ApiControlPanel(tf3d::data::ApplicationState *appState)
         : m_AppState(appState), m_RuntimeEnabled(appState != nullptr && appState->apiEnabled)
     {
+        if (m_AppState == nullptr || m_AppState->apiServer == nullptr) {
+            return;
+        }
+        m_AppState->apiServer->OnRequest([this](const api::ApiRequest &request) {
+            constexpr std::size_t maxRequests = 100;
+            std::lock_guard<std::mutex> lock(m_RequestsMutex);
+            m_Requests.push_back(request);
+            if (m_Requests.size() > maxRequests) {
+                m_Requests.pop_front();
+            }
+        });
     }
 
     bool *ApiControlPanel::IsWindowVisiblePtr()
@@ -97,25 +108,26 @@ namespace tf3d::ui
             ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", m_LastError.c_str());
         }
 
-        if (ImGui::Button("Clear request log") && m_AppState->apiServer != nullptr) {
-            m_AppState->apiServer->ClearRequestLog();
+        std::lock_guard<std::mutex> lock(m_RequestsMutex);
+        if (ImGui::Button("Clear request log")) {
+            m_Requests.clear();
         }
 
         ImGui::Separator();
         const bool childVisible = ImGui::BeginChild("##ApiRequestLog", ImVec2(0.0f, 0.0f), true);
         if (childVisible) {
             const bool wasAtBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
-            if (stats.requestLog.empty()) {
+            if (m_Requests.empty()) {
                 ImGui::TextDisabled("No API requests received yet.");
             } else {
-                for (std::size_t index = 0; index < stats.requestLog.size(); ++index) {
-                    const auto &request = stats.requestLog[index];
+                for (std::size_t index = 0; index < m_Requests.size(); ++index) {
+                    const auto &request = m_Requests[index];
                     ImGui::PushID(static_cast<int>(index));
-                    ImGui::TextDisabled("[%s]", request.timestamp.c_str());
+                    ImGui::TextDisabled("[%s]", request.time.c_str());
                     ImGui::SameLine();
                     ImGui::Text("%s %s (%d)", request.method.c_str(), request.path.c_str(), request.status);
                     if (ImGui::SmallButton("Copy body")) {
-                        ImGui::SetClipboardText(request.bodyPreview.c_str());
+                        ImGui::SetClipboardText(request.body.c_str());
                         m_CopyMessage = "Request body copied.";
                     }
                     ImGui::Separator();
