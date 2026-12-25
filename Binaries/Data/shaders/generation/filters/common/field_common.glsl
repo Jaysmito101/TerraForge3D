@@ -1,14 +1,14 @@
 #include "field_statistics.glsl"
 
-layout(TF3D_FIELD_FORMAT, binding = 0) readonly uniform image2D InputData;
-layout(TF3D_FIELD_FORMAT, binding = 2) writeonly uniform image2D OutputData;
+layout(binding = 0) uniform sampler2D InputData;
+layout(TF3D_FIELD_FORMAT, binding = 0) writeonly uniform image2D OutputData;
 
 uniform int u_Resolution;
 
 float sampleInput(ivec2 coordinate)
 {
 	coordinate = clamp(coordinate, ivec2(0), ivec2(u_Resolution - 1));
-	return imageLoad(InputData, coordinate).r;
+	return texelFetch(InputData, coordinate, 0).r;
 }
 
 void writeOutput(ivec2 coordinate, float value)
