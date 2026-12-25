@@ -7,13 +7,9 @@ namespace tf3d::api
 
     std::optional<ApiFailure> CheckSettings(const Json &settings, const Json &schema, std::string message)
     {
-        Json errors = Json::array();
-        if (!ValidateSchema(settings, schema, errors)) {
+        Json errors = CheckSchema(settings, schema);
+        if (!errors.empty()) {
             return Rejected(std::move(message), {{"errors", std::move(errors)}});
-        }
-        std::string error;
-        if (!ValidateWritable(settings, schema, error)) {
-            return Rejected(std::move(error));
         }
         return std::nullopt;
     }

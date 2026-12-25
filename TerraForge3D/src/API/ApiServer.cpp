@@ -2,29 +2,37 @@
 
 #include <httplib.h>
 
-#include "API/Operations/CoreOperations.h"
-#include "API/Operations/GenerationGraphOperations.h"
-#include "API/Operations/GenerationOperations.h"
-#include "API/Operations/GenerationSettingsOperations.h"
-#include "API/Operations/MaskOperations.h"
-#include "API/Operations/SceneOperations.h"
-#include "API/Operations/ViewportOperations.h"
-#include "API/SchemaTemplate.h"
+#include "API/Docs.h"
+#include "API/Endpoints/BaseNoise.h"
+#include "API/Endpoints/BaseShape.h"
+#include "API/Endpoints/BaseShapeAlgorithms.h"
+#include "API/Endpoints/Biomes.h"
+#include "API/Endpoints/CustomBaseShape.h"
+#include "API/Endpoints/FilterCatalog.h"
+#include "API/Endpoints/Filters.h"
+#include "API/Endpoints/Generation.h"
+#include "API/Endpoints/GenerationSettings.h"
+#include "API/Endpoints/Masks.h"
+#include "API/Endpoints/Mixer.h"
+#include "API/Endpoints/Scene.h"
+#include "API/Endpoints/Status.h"
+#include "API/Endpoints/Viewports.h"
 #include "Base/Logging/Logger.h"
-#include "Data/VersionInfo.h"
+#include "Data/ApplicationState.h"
+#include "Utils/Utils.h"
+
+#include <fmt/chrono.h>
+#include <spdlog/sinks/basic_file_sink.h>
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
+#include <functional>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string_view>
 #include <thread>
@@ -36,16 +44,6 @@ namespace tf3d::api
 
     namespace
     {
-        constexpr std::string_view ApiPrefix          = "/api/v1";
-        constexpr std::string_view StatusOperation    = "tf3d.api.status";
-        constexpr std::size_t MaxRequestLogEntries    = 100;
-        constexpr std::size_t MaxRequestPreviewLength = 2048;
-
-        enum class DirectoryKind {
-            Operations,
-            Skills
-        };
-
         int ReadApiPort()
         {
             constexpr int defaultPort  = 9823;
@@ -63,21 +61,6 @@ namespace tf3d::api
             return static_cast<int>(parsedPort);
         }
 
-        std::string FormatTimestamp()
-        {
-            const auto now         = std::chrono::system_clock::now();
-            const std::time_t time = std::chrono::system_clock::to_time_t(now);
-            std::tm localTime{};
-#ifdef _WIN32
-            localtime_s(&localTime, &time);
-#else
-            localtime_r(&time, &localTime);
-#endif
-            std::ostringstream formatted;
-            formatted << std::put_time(&localTime, "%H:%M:%S");
-            return formatted.str();
-        }
-
         std::string EscapeRegexLiteral(std::string_view value)
         {
             constexpr std::string_view RegexCharacters = R"(\.^$|()[]{}*+?)";
@@ -92,293 +75,14 @@ namespace tf3d::api
             return escaped;
         }
 
-        std::vector<std::string> PathParameterNames(std::string_view path)
-        {
-            std::vector<std::string> names;
-            for (std::size_t index = 0; index < path.size(); ++index) {
-                if (path[index] != '{') {
-                    continue;
-                }
-                const std::size_t end = path.find('}', index + 1);
-                if (end == std::string_view::npos) {
-                    return {};
-                }
-                names.emplace_back(path.substr(index + 1, end - index - 1));
-                index = end;
-            }
-            return names;
-        }
-
-        std::string RoutePattern(std::string_view path)
-        {
-            std::string pattern = "^";
-            for (std::size_t index = 0; index < path.size();) {
-                if (path[index] == '{') {
-                    const std::size_t end = path.find('}', index + 1);
-                    if (end == std::string_view::npos) {
-                        return {};
-                    }
-                    pattern += "([^/]+)";
-                    index = end + 1;
-                    continue;
-                }
-
-                const std::size_t parameter = path.find('{', index);
-                const std::size_t length    = parameter == std::string_view::npos
-                                                  ? path.size() - index
-                                                  : parameter - index;
-                pattern += EscapeRegexLiteral(path.substr(index, length));
-                index += length;
-            }
-            pattern += '$';
-            return pattern;
-        }
-
         std::string StaticRoutePattern(std::string_view path)
         {
             return "^" + EscapeRegexLiteral(path) + "$";
         }
 
-        const nlohmann::json *FindPropertySchema(const nlohmann::json &schema, std::string_view name)
+        std::filesystem::path ApiDataDirectory()
         {
-            const auto properties = schema.find("properties");
-            if (properties == schema.end() || !properties->is_object()) {
-                return nullptr;
-            }
-
-            const auto property = properties->find(std::string(name));
-            return property == properties->end() ? nullptr : &*property;
-        }
-
-        nlohmann::json NonPathArgumentSchema(const OperationEntry &entry)
-        {
-            nlohmann::json schema                         = entry.inputSchema;
-            const std::vector<std::string> pathParameters = PathParameterNames(entry.path);
-            const auto properties                         = schema.find("properties");
-            if (properties != schema.end() && properties->is_object()) {
-                for (const std::string &parameter : pathParameters) {
-                    properties->erase(parameter);
-                }
-            }
-
-            const auto required = schema.find("required");
-            if (required != schema.end() && required->is_array()) {
-                nlohmann::json filtered = nlohmann::json::array();
-                for (const auto &field : *required) {
-                    if (!field.is_string()) {
-                        filtered.push_back(field);
-                        continue;
-                    }
-                    const std::string name = field.get<std::string>();
-                    if (std::find(pathParameters.begin(), pathParameters.end(), name) == pathParameters.end()) {
-                        filtered.push_back(name);
-                    }
-                }
-                *required = std::move(filtered);
-            }
-            return schema;
-        }
-
-        std::string ResourceGroupPath(const OperationEntry &entry)
-        {
-            const std::size_t separator = entry.resourcePath.rfind('/');
-            if (separator == std::string::npos) {
-                return {};
-            }
-            return entry.resourcePath.substr(0, separator);
-        }
-
-        std::string OperationDocumentPath(const OperationEntry &entry)
-        {
-            return std::string(ApiPrefix) + "/operations/" + entry.resourcePath;
-        }
-
-        std::string OperationSchemaPath(const OperationEntry &entry)
-        {
-            return OperationDocumentPath(entry) + "/schema";
-        }
-
-        std::string OperationResponseSchemaPath(const OperationEntry &entry)
-        {
-            return OperationDocumentPath(entry) + "/response-schema";
-        }
-
-        std::string OpenApiOperationSchemaReference(const OperationEntry &entry)
-        {
-            return "operations/" + entry.resourcePath + "/schema";
-        }
-
-        std::string OpenApiOperationResponseSchemaReference(const OperationEntry &entry)
-        {
-            return "operations/" + entry.resourcePath + "/response-schema";
-        }
-
-        std::string OperationSkillPath(const OperationEntry &entry)
-        {
-            return std::string(ApiPrefix) + "/skills/" + entry.resourcePath + ".md";
-        }
-
-        bool HasFlag(OperationFlags flags, OperationFlags flag);
-
-        std::string LowercaseMethod(ApiHttpMethod method)
-        {
-            std::string name(ApiHttpMethodName(method));
-            std::transform(name.begin(), name.end(), name.begin(), [](unsigned char character) {
-                return static_cast<char>(std::tolower(character));
-            });
-            return name;
-        }
-
-        nlohmann::json ParameterList(const OperationEntry &entry, bool pathParameters)
-        {
-            nlohmann::json parameters                = nlohmann::json::array();
-            const std::vector<std::string> pathNames = PathParameterNames(entry.path);
-            const auto properties                    = entry.inputSchema.find("properties");
-            if (properties == entry.inputSchema.end() || !properties->is_object()) {
-                return parameters;
-            }
-
-            for (auto property = properties->begin(); property != properties->end(); ++property) {
-                const bool isPathParameter =
-                    std::find(pathNames.begin(), pathNames.end(), property.key()) != pathNames.end();
-                if (isPathParameter != pathParameters) {
-                    continue;
-                }
-
-                bool isRequired = isPathParameter;
-                if (!isRequired) {
-                    const auto required = entry.inputSchema.find("required");
-                    isRequired          = required != entry.inputSchema.end() && required->is_array() &&
-                                 std::any_of(required->begin(), required->end(), [&property](const nlohmann::json &field) {
-                                     return field.is_string() && field.get<std::string>() == property.key();
-                                 });
-                }
-                parameters.push_back({{"name", property.key()},
-                                      {"required", isRequired},
-                                      {"schema", property.value()}});
-            }
-            return parameters;
-        }
-
-        nlohmann::json BuildDirectoryDocument(
-            const std::vector<OperationEntry> &entries,
-            std::string_view groupPath,
-            std::string_view directoryPath,
-            DirectoryKind kind)
-        {
-            const bool skillDirectory     = kind == DirectoryKind::Skills;
-            const std::string childPrefix = groupPath.empty() ? std::string{} : std::string(groupPath) + "/";
-            std::set<std::string> childGroups;
-            nlohmann::json operations = nlohmann::json::array();
-
-            for (const OperationEntry &entry : entries) {
-                const std::string parentGroup = ResourceGroupPath(entry);
-                if (parentGroup == groupPath) {
-                    const std::string action = entry.resourcePath.substr(
-                        groupPath.empty() ? 0 : groupPath.size() + 1);
-                    nlohmann::json summary = {
-                        {"name", action},
-                        {"operationId", entry.name},
-                        {"title", entry.title},
-                        {"description", entry.description},
-                        {"method", ApiHttpMethodName(entry.method)},
-                        {"path", entry.path},
-                        {"readOnly", HasFlag(entry.flags, OperationFlags::ReadOnly)},
-                        {"destructive", HasFlag(entry.flags, OperationFlags::Destructive)},
-                        {"longRunning", HasFlag(entry.flags, OperationFlags::LongRunning)}};
-                    summary["document"]  = skillDirectory ? OperationSkillPath(entry) : OperationDocumentPath(entry);
-                    summary["operation"] = OperationDocumentPath(entry);
-                    summary["schema"]    = OperationSchemaPath(entry);
-                    summary["skill"]     = OperationSkillPath(entry);
-                    if (entry.responseSchema) {
-                        summary["responseSchema"] = OperationResponseSchemaPath(entry);
-                    }
-                    operations.push_back(std::move(summary));
-                    continue;
-                }
-
-                if (!childPrefix.empty() && !parentGroup.starts_with(childPrefix)) {
-                    continue;
-                }
-                if (parentGroup == groupPath) {
-                    continue;
-                }
-
-                const std::string remainder = parentGroup.substr(childPrefix.size());
-                const std::size_t separator = remainder.find('/');
-                const std::string child(remainder.substr(0, separator));
-                if (!child.empty()) {
-                    childGroups.insert(child);
-                }
-            }
-
-            const std::string currentPath = groupPath.empty()
-                                                ? std::string(directoryPath)
-                                                : std::string(directoryPath) + "/" + std::string(groupPath);
-            nlohmann::json children       = nlohmann::json::array();
-            for (const std::string &child : childGroups) {
-                const std::string childPath = groupPath.empty() ? child : std::string(groupPath) + "/" + child;
-                children.push_back({{"name", child}, {"path", std::string(directoryPath) + "/" + childPath}});
-            }
-
-            return {{"path", currentPath}, {"children", std::move(children)}, {skillDirectory ? "skills" : "operations", std::move(operations)}};
-        }
-
-        std::optional<nlohmann::json> ParseParameterValue(std::string_view value, const nlohmann::json &schema)
-        {
-            const auto type = schema.find("type");
-            if (type == schema.end() || !type->is_string()) {
-                return std::nullopt;
-            }
-
-            const std::string typeName = type->get<std::string>();
-            if (typeName == "string") {
-                return nlohmann::json(std::string(value));
-            }
-            if (typeName == "boolean") {
-                if (value == "true") {
-                    return nlohmann::json(true);
-                }
-                if (value == "false") {
-                    return nlohmann::json(false);
-                }
-                return std::nullopt;
-            }
-            if (typeName == "integer") {
-                std::int64_t number     = 0;
-                const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
-                if (error != std::errc{} || end != value.data() + value.size()) {
-                    return std::nullopt;
-                }
-                return nlohmann::json(number);
-            }
-            if (typeName == "number") {
-                double number           = 0.0;
-                const auto [end, error] = std::from_chars(
-                    value.data(), value.data() + value.size(), number, std::chars_format::general);
-                if (error != std::errc{} || end != value.data() + value.size() || !std::isfinite(number)) {
-                    return std::nullopt;
-                }
-                return nlohmann::json(number);
-            }
-            return std::nullopt;
-        }
-
-        std::string SkillName(std::string_view operationId)
-        {
-            std::string name;
-            name.reserve(operationId.size());
-            for (const unsigned char character : operationId) {
-                if (std::isalnum(character) != 0) {
-                    name.push_back(static_cast<char>(std::tolower(character)));
-                } else if (name.empty() || name.back() != '-') {
-                    name.push_back('-');
-                }
-            }
-            while (!name.empty() && name.back() == '-') {
-                name.pop_back();
-            }
-            return name;
+            return std::filesystem::path(GetExecutableDir()) / "Data" / "Api";
         }
 
         std::optional<std::string> ReadTextFile(const std::filesystem::path &path)
@@ -394,11 +98,6 @@ namespace tf3d::api
                 return std::nullopt;
             }
             return content.str();
-        }
-
-        bool HasFlag(OperationFlags flags, OperationFlags flag)
-        {
-            return (static_cast<std::uint32_t>(flags) & static_cast<std::uint32_t>(flag)) != 0;
         }
 
         bool HasJsonContentType(const httplib::Request &request)
@@ -420,6 +119,23 @@ namespace tf3d::api
             return contentType.substr(first, last - first + 1) == "application/json";
         }
 
+        std::shared_ptr<spdlog::logger> OpenRequestLogger(const std::string &logsDirectory)
+        {
+            try {
+                const auto name = fmt::format("{:%Y-%m-%d_%H-%M-%S}.log", fmt::localtime(std::time(nullptr)));
+                const auto path = (std::filesystem::path(logsDirectory).parent_path() / "ApiCalls" / name).string();
+                auto logger     = std::make_shared<spdlog::logger>(
+                    "api", std::make_shared<spdlog::sinks::basic_file_sink_mt>(path));
+                logger->set_pattern("[%Y-%m-%d %H:%M:%S.%e] %v");
+                logger->flush_on(spdlog::level::info);
+                TF3D_LOG_INFO("API request log: {}", path);
+                return logger;
+            } catch (const std::exception &exception) {
+                TF3D_LOG_ERROR("Could not open the API request log: {}", exception.what());
+                return nullptr;
+            }
+        }
+
         struct ActiveRequestScope {
             explicit ActiveRequestScope(std::atomic<std::uint64_t> &requestCount)
                 : count(requestCount)
@@ -435,154 +151,17 @@ namespace tf3d::api
             std::atomic<std::uint64_t> &count;
         };
 
-        nlohmann::json ProblemSchema()
-        {
-            nlohmann::json schema = {
-                {"type", "object"},
-                {"properties", nlohmann::json::object()},
-                {"required", nlohmann::json::array({"type", "title", "status", "detail", "code"})}};
-            schema["properties"]["type"]    = {{"type", "string"}};
-            schema["properties"]["title"]   = {{"type", "string"}};
-            schema["properties"]["status"]  = {{"type", "integer"}};
-            schema["properties"]["detail"]  = {{"type", "string"}};
-            schema["properties"]["code"]    = {{"type", "string"}};
-            schema["properties"]["details"] = {{"type", "object"}};
-            return schema;
-        }
-
-        void AddProblemResponse(nlohmann::json &operation, int status, std::string description)
-        {
-            const std::string statusKey                                                        = std::to_string(status);
-            operation["responses"][statusKey]["description"]                                   = std::move(description);
-            operation["responses"][statusKey]["content"]["application/problem+json"]["schema"] = {
-                {"$ref", "#/components/schemas/Problem"}};
-        }
-
-        bool ValidateOperationInventory(const OperationRegistry &operations)
-        {
-            const std::filesystem::path definitionsRoot = ApiSchemaTemplate::DefaultRoot() / "Operations";
-            std::error_code error;
-            if (!std::filesystem::is_directory(definitionsRoot, error) || error) {
-                TF3D_LOG_ERROR(
-                    "API operation definitions directory '{}' is unavailable: {}",
-                    definitionsRoot.generic_string(),
-                    error ? error.message() : "directory does not exist");
-                return false;
-            }
-
-            std::set<std::string> expectedNames;
-            std::filesystem::recursive_directory_iterator iterator(definitionsRoot, error);
-            const std::filesystem::recursive_directory_iterator end;
-            if (error) {
-                TF3D_LOG_ERROR(
-                    "Could not enumerate API operation definitions in '{}': {}",
-                    definitionsRoot.generic_string(),
-                    error.message());
-                return false;
-            }
-
-            while (iterator != end) {
-                const std::filesystem::path definitionPath = iterator->path();
-                const bool isDefinitionFile                = iterator->is_regular_file(error) &&
-                                              definitionPath.extension() == ".json" &&
-                                              definitionPath.parent_path().filename() == "Definitions";
-                if (error) {
-                    TF3D_LOG_ERROR(
-                        "Could not inspect API operation definition '{}': {}",
-                        definitionPath.generic_string(),
-                        error.message());
-                    return false;
-                }
-
-                if (isDefinitionFile) {
-                    std::ifstream definitionFile(definitionPath);
-                    if (!definitionFile.is_open()) {
-                        TF3D_LOG_ERROR(
-                            "Could not read API operation definition '{}'",
-                            definitionPath.generic_string());
-                        return false;
-                    }
-
-                    nlohmann::json definition;
-                    try {
-                        definitionFile >> definition;
-                    } catch (const std::exception &exception) {
-                        TF3D_LOG_ERROR(
-                            "Could not parse API operation definition '{}': {}",
-                            definitionPath.generic_string(),
-                            exception.what());
-                        return false;
-                    }
-
-                    if (!definition.is_object()) {
-                        TF3D_LOG_ERROR(
-                            "API operation definition '{}' must be a JSON object",
-                            definitionPath.generic_string());
-                        return false;
-                    }
-
-                    const auto name = definition.find("Name");
-                    if (name == definition.end() || !name->is_string() ||
-                        name->get_ref<const std::string &>().empty()) {
-                        TF3D_LOG_ERROR(
-                            "API operation definition '{}' must declare a non-empty string Name",
-                            definitionPath.generic_string());
-                        return false;
-                    }
-
-                    const std::string operationName = name->get<std::string>();
-                    if (!expectedNames.insert(operationName).second) {
-                        TF3D_LOG_ERROR("API operation name '{}' is declared more than once", operationName);
-                        return false;
-                    }
-                }
-
-                iterator.increment(error);
-                if (error) {
-                    TF3D_LOG_ERROR(
-                        "Could not enumerate API operation definitions in '{}': {}",
-                        definitionsRoot.generic_string(),
-                        error.message());
-                    return false;
-                }
-            }
-
-            const std::vector<OperationEntry> registeredEntries = operations.Snapshot();
-            std::set<std::string> registeredNames;
-            for (const OperationEntry &entry : registeredEntries) {
-                registeredNames.insert(entry.name);
-            }
-
-            for (const std::string &name : expectedNames) {
-                if (!registeredNames.contains(name)) {
-                    TF3D_LOG_ERROR("API operation '{}' was not registered", name);
-                }
-            }
-            for (const std::string &name : registeredNames) {
-                if (!expectedNames.contains(name)) {
-                    TF3D_LOG_ERROR("API operation '{}' has no schema definition", name);
-                }
-            }
-
-            if (expectedNames.empty() || expectedNames != registeredNames) {
-                TF3D_LOG_ERROR(
-                    "API operation registration is incomplete: {} definitions, {} registered",
-                    expectedNames.size(),
-                    registeredNames.size());
-                return false;
-            }
-
-            TF3D_LOG_INFO("Registered all {} API operations", registeredNames.size());
-            return true;
-        }
     } // namespace
 
     ApiServer::ApiServer(tf3d::data::ApplicationState *applicationState, std::string logsDirectory)
-        : applicationState(applicationState), logsDirectory(std::move(logsDirectory)), port(ReadApiPort())
+        : applicationState(applicationState),
+          logsDirectory(std::move(logsDirectory)),
+          port(ReadApiPort()),
+          generationRequests(std::make_unique<generation::RequestHistory>())
     {
         endpoint = "http://" + host + ":" + std::to_string(port) + std::string(ApiPrefix);
         RegisterOperations();
-        openApiDocument = BuildOpenApiDocument();
+        openApiDocument = BuildOpenApiDocument(operations.Snapshot());
     }
 
     ApiServer::~ApiServer()
@@ -592,14 +171,40 @@ namespace tf3d::api
 
     void ApiServer::RegisterOperations()
     {
-        RegisterCoreOperations(operations, applicationState);
-        RegisterGenerationOperations(operations, applicationState);
-        RegisterGenerationSettingsOperations(operations, applicationState);
-        RegisterGenerationGraphOperations(operations, applicationState);
-        RegisterMaskOperations(operations, applicationState);
-        RegisterViewportOperations(operations, applicationState);
-        RegisterSceneOperations(operations, applicationState);
-        operationRegistryComplete = ValidateOperationInventory(operations);
+        if (applicationState == nullptr || applicationState->generationManager == nullptr ||
+            applicationState->rendererManager == nullptr) {
+            TF3D_LOG_ERROR("The API needs the generation and renderer managers to be created first");
+            return;
+        }
+
+        const App app{*applicationState->generationManager,
+                      *applicationState->rendererManager,
+                      applicationState->viewportManagers,
+                      *generationRequests};
+
+        operationRegistryComplete = true;
+        for (const auto &endpoints : {GetStatusEndpoints(),
+                                      biomes::GetEndpoints(),
+                                      biomes::base_shape::GetEndpoints(),
+                                      biomes::base_noise::GetEndpoints(),
+                                      biomes::custom_base_shape::GetEndpoints(),
+                                      biomes::filters::GetEndpoints(),
+                                      biomes::masks::GetEndpoints(),
+                                      base_shape_algorithms::GetEndpoints(),
+                                      filter_catalog::GetEndpoints(),
+                                      mixer::GetEndpoints(),
+                                      generation::GetEndpoints(),
+                                      generation::settings::GetEndpoints(),
+                                      scene::GetEndpoints(),
+                                      viewports::GetEndpoints()}) {
+            operationRegistryComplete = RegisterEndpoints(operations, app, endpoints) && operationRegistryComplete;
+        }
+        TF3D_LOG_INFO("Registered {} API operations", operations.Snapshot().size());
+    }
+
+    void ApiServer::OnRequest(std::function<void(const ApiRequest &)> callback)
+    {
+        onRequest = std::move(callback);
     }
 
     bool ApiServer::Start()
@@ -621,7 +226,7 @@ namespace tf3d::api
         RegisterRoutes();
 
         try {
-            const auto apiDataDirectory = ApiSchemaTemplate::DefaultRoot().parent_path();
+            const auto apiDataDirectory = ApiDataDirectory();
             std::filesystem::create_directories(apiDataDirectory);
             std::ofstream specFile(apiDataDirectory / "openapi.json", std::ios::out | std::ios::trunc);
             if (specFile.is_open()) {
@@ -637,8 +242,8 @@ namespace tf3d::api
             return false;
         }
 
-        OpenCallHistory();
-        serverThread = std::thread([this]() {
+        requestLogger = OpenRequestLogger(logsDirectory);
+        serverThread  = std::thread([this]() {
             try {
                 if (!server->listen_after_bind() && !requestQueue.IsShutdown()) {
                     startFailed.store(true, std::memory_order_release);
@@ -671,640 +276,157 @@ namespace tf3d::api
 
     void ApiServer::RegisterRoutes()
     {
-        server->Get(StaticRoutePattern("/api/v1/operations"), [this](const httplib::Request &request, httplib::Response &response) {
-            ActiveRequestScope active(activeRequests);
-            response.set_content(BuildOperationsDocument({}).dump(2), "application/json");
-            RecordRequest(request, response);
-        });
-
-        server->Get(StaticRoutePattern("/api/v1/openapi.json"), [this](const httplib::Request &request, httplib::Response &response) {
-            ActiveRequestScope active(activeRequests);
-            response.set_content(openApiDocument.dump(2), "application/json");
-            RecordRequest(request, response);
-        });
-
-        server->Get(StaticRoutePattern("/api/v1/skills"), [this](const httplib::Request &request, httplib::Response &response) {
-            ActiveRequestScope active(activeRequests);
-            response.set_content(BuildSkillsDocument({}).dump(2), "application/json");
-            RecordRequest(request, response);
-        });
-
-        server->Get(StaticRoutePattern("/api/skill.md"), [this](const httplib::Request &request, httplib::Response &response) {
-            ActiveRequestScope active(activeRequests);
-            const auto skillPath = ApiSchemaTemplate::DefaultRoot().parent_path() / "SKILL.md";
-            const auto skill     = ReadTextFile(skillPath);
-            if (!skill) {
-                response.status = 404;
-                response.set_content("The API skill guide is unavailable.", "text/plain");
-            } else {
-                response.set_content(*skill, "text/markdown; charset=utf-8");
-            }
-            RecordRequest(request, response);
-        });
-
-        const auto servePlayground = [this](const httplib::Request &request, httplib::Response &response) {
-            ActiveRequestScope active(activeRequests);
-            const auto playgroundPath = ApiSchemaTemplate::DefaultRoot().parent_path() /
-                                        "Playground" / "index.html";
-            const auto playground = ReadTextFile(playgroundPath);
-            if (!playground) {
-                response.status = 404;
-                response.set_content("API playground assets are unavailable.", "text/plain");
-            } else {
-                response.set_content(*playground, "text/html; charset=utf-8");
-            }
-            RecordRequest(request, response);
+        const auto handle = [this](auto reply) {
+            return [this, reply](const httplib::Request &request, httplib::Response &response) {
+                ActiveRequestScope active(activeRequests);
+                reply(request, response);
+                ReportRequest(request, response);
+            };
         };
-        server->Get(StaticRoutePattern("/api/docs"), servePlayground);
-        server->Get(StaticRoutePattern("/api/docs/"), servePlayground);
-
-        const auto servePlaygroundLogo = [this](const httplib::Request &request, httplib::Response &response) {
-            ActiveRequestScope active(activeRequests);
-            const auto logoPath = ApiSchemaTemplate::DefaultRoot().parent_path() /
-                                  "Playground" / "logo.png";
-            const auto logo = ReadTextFile(logoPath);
-            if (!logo) {
-                response.status = 404;
-                response.set_content("API playground logo is unavailable.", "text/plain");
-            } else {
-                response.set_content(*logo, "image/png");
-            }
-            RecordRequest(request, response);
+        const auto get = [&](const std::string &path, std::string contentType, std::function<std::string()> build) {
+            server->Get(StaticRoutePattern(path),
+                        handle([contentType, build](const httplib::Request &, httplib::Response &response) {
+                            response.set_content(build(), contentType);
+                        }));
         };
-        server->Get(StaticRoutePattern("/api/docs/logo.png"), servePlaygroundLogo);
-        server->Get(StaticRoutePattern("/favicon.ico"), servePlaygroundLogo);
+        const auto getFile = [&](const std::string &path,
+                                 std::filesystem::path file,
+                                 std::string contentType,
+                                 std::string missing) {
+            server->Get(StaticRoutePattern(path),
+                        handle([file, contentType, missing](const httplib::Request &, httplib::Response &response) {
+                            const auto content = ReadTextFile(file);
+                            if (!content) {
+                                response.status = 404;
+                                response.set_content(missing, "text/plain");
+                                return;
+                            }
+                            response.set_content(*content, contentType);
+                        }));
+        };
+
+        const auto data       = ApiDataDirectory();
+        const auto playground = data / "Playground";
+        getFile("/api/skill.md", data / "SKILL.md", "text/markdown; charset=utf-8", "The API skill guide is unavailable.");
+        for (const char *path : {"/api/docs", "/api/docs/"}) {
+            getFile(path, playground / "index.html", "text/html; charset=utf-8", "API playground assets are unavailable.");
+        }
+        for (const char *path : {"/api/docs/logo.png", "/favicon.ico"}) {
+            getFile(path, playground / "logo.png", "image/png", "API playground logo is unavailable.");
+        }
+
+        const std::string prefix(ApiPrefix);
+        get(prefix + "/openapi.json", "application/json", [this] { return openApiDocument.dump(2); });
+        get(prefix + "/operations", "application/json", [this] {
+            return BuildOperationsDocument(operations.Snapshot(), {}).dump(2);
+        });
+        get(prefix + "/skills", "application/json", [this] {
+            return BuildSkillsDocument(operations.Snapshot(), {}).dump(2);
+        });
 
         const std::vector<OperationEntry> entries = operations.Snapshot();
-        std::set<std::string> groupPaths;
-        for (const OperationEntry &entry : entries) {
-            std::string groupPath = ResourceGroupPath(entry);
-            while (!groupPath.empty()) {
-                groupPaths.insert(groupPath);
-                const std::size_t separator = groupPath.rfind('/');
-                if (separator == std::string::npos) {
-                    break;
-                }
-                groupPath.resize(separator);
-            }
-        }
-
-        for (const std::string &groupPath : groupPaths) {
-            const std::string operationDirectory = "/api/v1/operations/" + groupPath;
-            const std::string skillDirectory     = "/api/v1/skills/" + groupPath;
-            server->Get(StaticRoutePattern(operationDirectory), [this, groupPath](const httplib::Request &request,
-                                                                                  httplib::Response &response) {
-                ActiveRequestScope active(activeRequests);
-                response.set_content(BuildOperationsDocument(groupPath).dump(2), "application/json");
-                RecordRequest(request, response);
+        for (const std::string &group : GroupPaths(entries)) {
+            get(prefix + "/operations/" + group, "application/json", [this, group] {
+                return BuildOperationsDocument(operations.Snapshot(), group).dump(2);
             });
-            server->Get(StaticRoutePattern(skillDirectory), [this, groupPath](const httplib::Request &request,
-                                                                              httplib::Response &response) {
-                ActiveRequestScope active(activeRequests);
-                response.set_content(BuildSkillsDocument(groupPath).dump(2), "application/json");
-                RecordRequest(request, response);
+            get(prefix + "/skills/" + group, "application/json", [this, group] {
+                return BuildSkillsDocument(operations.Snapshot(), group).dump(2);
             });
         }
 
         for (const OperationEntry &entry : entries) {
-            const std::string operationDocumentPath = OperationDocumentPath(entry);
-            server->Get(StaticRoutePattern(operationDocumentPath), [this, entry](const httplib::Request &request,
-                                                                                 httplib::Response &response) {
-                ActiveRequestScope active(activeRequests);
-                response.set_content(BuildOperationDocument(entry).dump(2), "application/json");
-                RecordRequest(request, response);
+            get(OperationDocumentPath(entry), "application/json", [entry] {
+                return BuildOperationDocument(entry).dump(2);
             });
-
-            const std::string schemaPath = OperationSchemaPath(entry);
-            server->Get(StaticRoutePattern(schemaPath), [this, entry](const httplib::Request &request, httplib::Response &response) {
-                ActiveRequestScope active(activeRequests);
-                response.set_content(BuildOperationSchema(entry, "./schema").dump(2), "application/schema+json");
-                RecordRequest(request, response);
+            get(OperationSchemaPath(entry), "application/schema+json", [entry] {
+                return BuildOperationSchema(entry, "./schema").dump(2);
             });
-
-            if (entry.responseSchema) {
-                const std::string responseSchemaPath = OperationResponseSchemaPath(entry);
-                server->Get(StaticRoutePattern(responseSchemaPath), [this, entry](const httplib::Request &request,
-                                                                                  httplib::Response &response) {
-                    ActiveRequestScope active(activeRequests);
-                    response.set_content(
-                        BuildOperationResponseSchema(entry, "./response-schema").dump(2),
-                        "application/schema+json");
-                    RecordRequest(request, response);
-                });
-            }
-
-            const std::string skillPath = OperationSkillPath(entry);
-            server->Get(StaticRoutePattern(skillPath), [this, entry](const httplib::Request &request, httplib::Response &response) {
-                ActiveRequestScope active(activeRequests);
-                response.set_content(BuildOperationSkill(entry), "text/markdown; charset=utf-8");
-                RecordRequest(request, response);
+            get(OperationResponseSchemaPath(entry), "application/schema+json", [entry] {
+                return BuildOperationResponseSchema(entry, "./response-schema").dump(2);
             });
-
-            const std::string routePattern = RoutePattern(entry.path);
-            const auto handler             = [this, name = entry.name](const httplib::Request &request,
-                                                           httplib::Response &response) {
-                ActiveRequestScope active(activeRequests);
-                WriteResult(InvokeOperation(name, request), response);
-                RecordRequest(request, response);
-            };
-            switch (entry.method) {
-                case ApiHttpMethod::Get:
-                    server->Get(routePattern, handler);
-                    break;
-                case ApiHttpMethod::Post:
-                    server->Post(routePattern, handler);
-                    break;
-                case ApiHttpMethod::Patch:
-                    server->Patch(routePattern, handler);
-                    break;
-            }
+            get(OperationSkillPath(entry), "text/markdown; charset=utf-8", [entry] {
+                return BuildOperationSkill(entry);
+            });
+            server->Post(StaticRoutePattern(entry.path),
+                         handle([this, entry](const httplib::Request &request, httplib::Response &response) {
+                             WriteResult(entry, InvokeOperation(entry, request), response);
+                         }));
         }
     }
 
-    ApiResult ApiServer::InvokeOperation(const std::string &name, const httplib::Request &request)
+    void ApiServer::ReportRequest(const httplib::Request &request, const httplib::Response &response)
     {
-        const auto entry = operations.Find(name);
-        if (!entry) {
-            return ApiResult::Failure(ApiErrorType::InvalidArguments, "The requested operation does not exist.");
+        constexpr std::size_t maxBody = 2048;
+        ApiRequest report{fmt::format("{:%H:%M:%S}", fmt::localtime(std::time(nullptr))),
+                          request.method,
+                          request.path,
+                          request.body.substr(0, maxBody),
+                          response.status == -1 ? 200 : response.status};
+        if (request.body.size() > maxBody) {
+            report.body += "...";
         }
 
-        if (request.method != ApiHttpMethodName(entry->method)) {
-            return ApiResult::Failure(ApiErrorType::InvalidArguments, "The HTTP method does not match this operation.");
+        requestCount.fetch_add(1, std::memory_order_relaxed);
+        if (requestLogger) {
+            requestLogger->info("{} {} {} {}", report.status, report.method, report.path, report.body);
+        }
+        if (onRequest) {
+            onRequest(report);
+        }
+    }
+
+    ApiResult ApiServer::InvokeOperation(const OperationEntry &entry, const httplib::Request &request)
+    {
+        if (!request.params.empty()) {
+            return Rejected("Operations do not accept query parameters.");
+        }
+        if (request.body.empty()) {
+            return Rejected("Operations require a JSON request body.");
+        }
+        if (!HasJsonContentType(request)) {
+            return Rejected("Operation request bodies must use application/json.");
         }
 
-        nlohmann::json arguments                 = nlohmann::json::object();
-        const std::vector<std::string> pathNames = PathParameterNames(entry->path);
-        if (request.matches.size() != pathNames.size() + 1) {
-            return ApiResult::Failure(ApiErrorType::InvalidArguments, "The request path parameters are invalid.");
+        nlohmann::json arguments = nlohmann::json::parse(request.body, nullptr, false);
+        if (arguments.is_discarded()) {
+            return Rejected("The request body is not valid JSON.");
+        }
+        if (!arguments.is_object()) {
+            return Rejected("The request body must be a JSON object.");
+        }
+        if (auto failure = CheckSettings(
+                arguments, entry.inputSchema, "The request arguments do not match the operation schema.")) {
+            return *failure;
         }
 
-        for (std::size_t index = 0; index < pathNames.size(); ++index) {
-            const std::string &name      = pathNames[index];
-            const nlohmann::json *schema = FindPropertySchema(entry->inputSchema, name);
-            if (schema == nullptr) {
-                return ApiResult::Failure(
-                    ApiErrorType::InvalidArguments,
-                    "The operation path parameter is missing from its input schema.",
-                    {{"parameter", name}});
-            }
-            const std::optional<nlohmann::json> value = ParseParameterValue(request.matches[index + 1].str(), *schema);
-            if (!value) {
-                return ApiResult::Failure(
-                    ApiErrorType::InvalidArguments,
-                    "A path parameter has the wrong type.",
-                    {{"parameter", name}});
-            }
-            arguments[name] = *value;
-        }
-
-        if (entry->method == ApiHttpMethod::Get) {
-            if (!request.body.empty()) {
-                return ApiResult::Failure(ApiErrorType::InvalidArguments, "GET operations do not accept a request body.");
-            }
-
-            std::set<std::string> queryNames;
-            for (const auto &[name, rawValue] : request.params) {
-                if (!queryNames.insert(name).second ||
-                    std::find(pathNames.begin(), pathNames.end(), name) != pathNames.end()) {
-                    return ApiResult::Failure(
-                        ApiErrorType::InvalidArguments,
-                        "A query parameter is duplicated or conflicts with a path parameter.",
-                        {{"parameter", name}});
-                }
-
-                const nlohmann::json *schema = FindPropertySchema(entry->inputSchema, name);
-                if (schema == nullptr) {
-                    return ApiResult::Failure(
-                        ApiErrorType::InvalidArguments,
-                        "The request contains an unknown query parameter.",
-                        {{"parameter", name}});
-                }
-                const std::optional<nlohmann::json> value = ParseParameterValue(rawValue, *schema);
-                if (!value) {
-                    return ApiResult::Failure(
-                        ApiErrorType::InvalidArguments,
-                        "A query parameter has the wrong type.",
-                        {{"parameter", name}});
-                }
-                arguments[name] = *value;
-            }
-        } else {
-            if (!request.params.empty()) {
-                return ApiResult::Failure(
-                    ApiErrorType::InvalidArguments,
-                    "POST and PATCH operations do not accept query parameters.");
-            }
-
-            if (request.body.empty()) {
-                return ApiResult::Failure(
-                    ApiErrorType::InvalidArguments,
-                    "POST and PATCH operations require a JSON request body.");
-            }
-            if (!HasJsonContentType(request)) {
-                return ApiResult::Failure(
-                    ApiErrorType::InvalidArguments,
-                    "Operation request bodies must use application/json.");
-            }
-
-            try {
-                const nlohmann::json body = nlohmann::json::parse(request.body);
-                if (!body.is_object()) {
-                    return ApiResult::Failure(ApiErrorType::InvalidArguments, "The request body must be a JSON object.");
-                }
-                for (const std::string &pathName : pathNames) {
-                    if (body.contains(pathName)) {
-                        return ApiResult::Failure(
-                            ApiErrorType::InvalidArguments,
-                            "Path parameters must be supplied in the URL, not in the request body.",
-                            {{"parameter", pathName}});
-                    }
-                }
-                for (auto field = body.begin(); field != body.end(); ++field) {
-                    arguments[field.key()] = field.value();
-                }
-            } catch (const nlohmann::json::parse_error &) {
-                return ApiResult::Failure(ApiErrorType::InvalidArguments, "The request body is not valid JSON.");
-            }
-        }
-
-        nlohmann::json validationErrors = nlohmann::json::array();
-        if (!ApiSchemaTemplate::Validate(arguments, entry->inputSchema, validationErrors)) {
-            return ApiResult::Failure(
-                ApiErrorType::InvalidArguments,
-                "The request arguments do not match the operation schema.",
-                {{"errors", std::move(validationErrors)}});
-        }
-
-        return requestQueue.Execute([entry = *entry, arguments = std::move(arguments)]() {
-            return entry.invoke(arguments);
+        return requestQueue.Execute([invoke = entry.invoke, arguments = std::move(arguments)]() {
+            return invoke(arguments);
         });
     }
 
-    void ApiServer::WriteResult(const ApiResult &result, httplib::Response &response)
+    void ApiServer::WriteResult(const OperationEntry &entry, const ApiResult &result, httplib::Response &response)
     {
-        if (const ApiFailure *failure = result.Failure()) {
-            const int status = ApiErrorTypeToHttpStatus(failure->type);
-            const std::string code(ApiErrorTypeToCode(failure->type));
+        if (const auto *failure = std::get_if<ApiFailure>(&result)) {
             const nlohmann::json problem = {
                 {"type", "about:blank"},
-                {"title", code},
-                {"status", status},
+                {"title", failure->error.code},
+                {"status", failure->error.status},
                 {"detail", failure->message},
-                {"code", code},
+                {"code", failure->error.code},
                 {"details", failure->details}};
-            response.status = status;
+            response.status = failure->error.status;
             response.set_content(problem.dump(), "application/problem+json");
             return;
         }
 
-        if (const ApiBinaryBody *binary = result.BinaryBody()) {
-            std::string bytes;
-            if (!binary->bytes.empty()) {
-                bytes.assign(reinterpret_cast<const char *>(binary->bytes.data()), binary->bytes.size());
-            }
-            response.set_content(bytes, binary->contentType);
-            if (binary->metadata.contains("Width")) {
-                response.set_header("X-Image-Width", std::to_string(binary->metadata.at("Width").get<int>()));
-            }
-            if (binary->metadata.contains("Height")) {
-                response.set_header("X-Image-Height", std::to_string(binary->metadata.at("Height").get<int>()));
-            }
+        if (const auto *image = std::get_if<JpegImage>(&result)) {
+            response.set_content(std::string(image->bytes.begin(), image->bytes.end()), "image/jpeg");
+            response.set_header("X-Image-Width", std::to_string(image->width));
+            response.set_header("X-Image-Height", std::to_string(image->height));
         } else {
-            const ApiJsonBody *json = result.JsonBody();
-            response.set_content(json->value.dump(), "application/json");
+            response.set_content(std::get<nlohmann::json>(result).dump(), "application/json");
         }
-        if (!result.operationId.empty()) {
-            response.set_header("X-Operation-Id", result.operationId);
-        }
-    }
-
-    nlohmann::json ApiServer::BuildOperationsDocument(std::string_view groupPath) const
-    {
-        return BuildDirectoryDocument(
-            operations.Snapshot(), groupPath, std::string(ApiPrefix) + "/operations", DirectoryKind::Operations);
-    }
-
-    nlohmann::json ApiServer::BuildSkillsDocument(std::string_view groupPath) const
-    {
-        return BuildDirectoryDocument(
-            operations.Snapshot(), groupPath, std::string(ApiPrefix) + "/skills", DirectoryKind::Skills);
-    }
-
-    nlohmann::json ApiServer::BuildOperationDocument(const OperationEntry &entry) const
-    {
-        nlohmann::json document = {
-            {"operationId", entry.name},
-            {"title", entry.title},
-            {"description", entry.description},
-            {"method", ApiHttpMethodName(entry.method)},
-            {"path", entry.path},
-            {"pathParameters", ParameterList(entry, true)},
-            {"queryParameters", entry.method == ApiHttpMethod::Get ? ParameterList(entry, false)
-                                                                   : nlohmann::json::array()},
-            {"readOnly", HasFlag(entry.flags, OperationFlags::ReadOnly)},
-            {"destructive", HasFlag(entry.flags, OperationFlags::Destructive)},
-            {"longRunning", HasFlag(entry.flags, OperationFlags::LongRunning)},
-            {"schema", OperationSchemaPath(entry)},
-            {"skill", OperationSkillPath(entry)}};
-        if (entry.responseSchema) {
-            document["responseSchema"] = OperationResponseSchemaPath(entry);
-        }
-        if (entry.method != ApiHttpMethod::Get) {
-            document["requestBodySchema"] = NonPathArgumentSchema(entry);
-        }
-        return document;
-    }
-
-    nlohmann::json ApiServer::BuildOperationSchema(const OperationEntry &entry, std::string_view idReference) const
-    {
-        nlohmann::json schema = entry.inputSchema;
-        schema["$schema"]     = "https://json-schema.org/draft/2020-12/schema";
-        schema["$id"]         = idReference;
-        schema["title"]       = entry.title;
-        schema["description"] = entry.description;
-        return schema;
-    }
-
-    nlohmann::json ApiServer::BuildOperationResponseSchema(
-        const OperationEntry &entry,
-        std::string_view idReference) const
-    {
-        nlohmann::json schema = entry.responseSchema.value_or(nlohmann::json::object());
-        schema["$schema"]     = "https://json-schema.org/draft/2020-12/schema";
-        schema["$id"]         = idReference;
-        schema["title"]       = entry.title + " response";
-        schema["description"] = "Response returned by " + entry.name + ".";
-        return schema;
-    }
-
-    std::string ApiServer::BuildOperationSkill(const OperationEntry &entry) const
-    {
-        const std::string method(ApiHttpMethodName(entry.method));
-        const std::vector<std::string> pathNames = PathParameterNames(entry.path);
-        const nlohmann::json argumentSchema      = NonPathArgumentSchema(entry);
-
-        std::ostringstream skill;
-        skill << "---\n"
-              << "name: " << SkillName(entry.name) << "\n"
-              << "description: " << nlohmann::json(entry.description).dump() << "\n"
-              << "---\n\n"
-              << "# " << entry.title << "\n\n"
-              << entry.description << "\n\n"
-              << "Call `" << method << " " << entry.path << "`.\n\n";
-
-        if (!pathNames.empty()) {
-            skill << "Supply these values in the URL path:\n\n";
-            for (const std::string &name : pathNames) {
-                const nlohmann::json *schema = FindPropertySchema(entry.inputSchema, name);
-                skill << "- `" << name << "`";
-                if (schema != nullptr) {
-                    skill << ": " << schema->dump();
-                }
-                skill << '\n';
-            }
-            skill << '\n';
-        }
-        if (entry.method == ApiHttpMethod::Get) {
-            skill << "Send the remaining values as URL query parameters.\n\n";
-        } else {
-            skill << "Send the remaining values as a JSON object with `Content-Type: application/json`.\n\n";
-        }
-
-        skill << "Resolve route paths with the public base URL from the root API skill, preserving any proxy path prefix.\n\n"
-              << "The composed argument schema is available at `GET " << OperationSchemaPath(entry) << "`.\n\n"
-              << "```json\n"
-              << argumentSchema.dump(2)
-              << "\n```\n\n";
-        if (entry.responseSchema) {
-            skill << "The response schema is available at `GET " << OperationResponseSchemaPath(entry)
-                  << "`.\n\n";
-        }
-        skill << "The operation details are available at `GET " << OperationDocumentPath(entry) << "`.\n";
-        return skill.str();
-    }
-
-    nlohmann::json ApiServer::BuildOpenApiDocument() const
-    {
-        const std::vector<OperationEntry> entries    = operations.Snapshot();
-        nlohmann::json document                      = nlohmann::json::object();
-        document["openapi"]                          = "3.1.1";
-        document["info"]                             = {{"title", "TerraForge3D API"}, {"version", TERR3D_VERSION_STRING}};
-        document["servers"]                          = nlohmann::json::array({{{"url", "../.."}}});
-        document["paths"]                            = nlohmann::json::object();
-        document["components"]["schemas"]["Problem"] = ProblemSchema();
-        const nlohmann::json stringSchema            = {{"type", "string"}};
-        const nlohmann::json booleanSchema           = {{"type", "boolean"}};
-
-        nlohmann::json directoryChildSchema = nlohmann::json::object();
-        directoryChildSchema["type"]        = "object";
-        directoryChildSchema["properties"]  = {
-            {"name", stringSchema},
-            {"path", stringSchema}};
-        directoryChildSchema["required"] = nlohmann::json::array({"name", "path"});
-
-        nlohmann::json parameterSchema = nlohmann::json::object();
-        parameterSchema["type"]        = "object";
-        parameterSchema["properties"]  = {
-            {"name", stringSchema},
-            {"required", booleanSchema},
-            {"schema", {{"type", "object"}}}};
-        parameterSchema["required"] = nlohmann::json::array({"name", "required", "schema"});
-
-        nlohmann::json summarySchema = nlohmann::json::object();
-        summarySchema["type"]        = "object";
-        summarySchema["properties"]  = {
-            {"name", stringSchema},
-            {"operationId", stringSchema},
-            {"title", stringSchema},
-            {"description", stringSchema},
-            {"method", {{"type", "string"}, {"enum", {"GET", "POST", "PATCH"}}}},
-            {"path", stringSchema},
-            {"readOnly", booleanSchema},
-            {"destructive", booleanSchema},
-            {"longRunning", booleanSchema},
-            {"document", stringSchema},
-            {"operation", stringSchema},
-            {"schema", stringSchema},
-            {"responseSchema", stringSchema},
-            {"skill", stringSchema}};
-
-        nlohmann::json directorySchema = nlohmann::json::object();
-        directorySchema["type"]        = "object";
-        directorySchema["properties"]  = {
-            {"path", stringSchema},
-            {"children", {{"type", "array"}, {"items", directoryChildSchema}}},
-            {"operations", {{"type", "array"}, {"items", summarySchema}}},
-            {"skills", {{"type", "array"}, {"items", summarySchema}}}};
-        directorySchema["required"]                             = nlohmann::json::array({"path", "children"});
-        document["components"]["schemas"]["OperationDirectory"] = std::move(directorySchema);
-
-        nlohmann::json operationDocumentSchema = nlohmann::json::object();
-        operationDocumentSchema["type"]        = "object";
-        operationDocumentSchema["properties"]  = {
-            {"operationId", stringSchema},
-            {"title", stringSchema},
-            {"description", stringSchema},
-            {"method", {{"type", "string"}, {"enum", {"GET", "POST", "PATCH"}}}},
-            {"path", stringSchema},
-            {"pathParameters", {{"type", "array"}, {"items", parameterSchema}}},
-            {"queryParameters", {{"type", "array"}, {"items", parameterSchema}}},
-            {"readOnly", booleanSchema},
-            {"destructive", booleanSchema},
-            {"longRunning", booleanSchema},
-            {"schema", stringSchema},
-            {"skill", stringSchema},
-            {"responseSchema", stringSchema},
-            {"requestBodySchema", {{"type", "object"}}}};
-        operationDocumentSchema["required"]                    = nlohmann::json::array({"operationId", "title", "description", "method", "path", "pathParameters", "queryParameters",
-                                                                                        "readOnly", "destructive", "longRunning", "schema", "skill"});
-        document["components"]["schemas"]["OperationDocument"] = std::move(operationDocumentSchema);
-
-        for (const OperationEntry &entry : entries) {
-            nlohmann::json operation = nlohmann::json::object();
-            operation["operationId"] = entry.name;
-            operation["summary"]     = entry.title;
-            operation["description"] = entry.description;
-            operation["tags"]        = nlohmann::json::array({ResourceGroupPath(entry)});
-
-            const std::vector<std::string> pathNames = PathParameterNames(entry.path);
-            const auto properties                    = entry.inputSchema.find("properties");
-            const auto required                      = entry.inputSchema.find("required");
-            operation["parameters"]                  = nlohmann::json::array();
-            for (const std::string &parameterName : pathNames) {
-                const nlohmann::json *schema = FindPropertySchema(entry.inputSchema, parameterName);
-                if (schema == nullptr) {
-                    continue;
-                }
-                operation["parameters"].push_back({{"name", parameterName},
-                                                   {"in", "path"},
-                                                   {"required", true},
-                                                   {"schema", *schema}});
-            }
-            if (entry.method == ApiHttpMethod::Get && properties != entry.inputSchema.end() &&
-                properties->is_object()) {
-                for (auto property = properties->begin(); property != properties->end(); ++property) {
-                    if (std::find(pathNames.begin(), pathNames.end(), property.key()) != pathNames.end()) {
-                        continue;
-                    }
-                    const bool isRequired = required != entry.inputSchema.end() && required->is_array() &&
-                                            std::any_of(required->begin(), required->end(), [&property](const nlohmann::json &field) {
-                                                return field.is_string() && field.get<std::string>() == property.key();
-                                            });
-                    operation["parameters"].push_back({{"name", property.key()},
-                                                       {"in", "query"},
-                                                       {"required", isRequired},
-                                                       {"schema", property.value()}});
-                }
-            }
-
-            if (entry.method != ApiHttpMethod::Get) {
-                operation["requestBody"]["required"] = true;
-                operation["requestBody"]["content"]["application/json"]["schema"] =
-                    NonPathArgumentSchema(entry);
-            }
-
-            operation["responses"]["200"]["description"] = "Operation completed.";
-            if (entry.name == "tf3d.viewport.capture") {
-                operation["responses"]["200"]["content"]["image/jpeg"]["schema"] = {
-                    {"type", "string"}, {"format", "binary"}};
-            } else if (entry.responseSchema) {
-                operation["responses"]["200"]["content"]["application/json"]["schema"] =
-                    *entry.responseSchema;
-            } else {
-                operation["responses"]["200"]["content"]["application/json"]["schema"] = {{"type", "object"}};
-            }
-            if (entry.name == StatusOperation) {
-                operation["responses"]["200"]["content"]["application/json"]["schema"] = {
-                    {"type", "object"},
-                    {"properties", {{"applicationAttached", {{"type", "boolean"}}}, {"version", {{"type", "string"}}}, {"apiVersion", {{"type", "string"}}}, {"transport", {{"type", "string"}}}}}};
-            }
-            AddProblemResponse(operation, 400, "Invalid request.");
-            AddProblemResponse(operation, 404, "The requested resource was not found.");
-            AddProblemResponse(operation, 500, "Operation failed.");
-            AddProblemResponse(operation, 503, "The application is unavailable.");
-            AddProblemResponse(operation, 504, "The operation timed out.");
-
-            document["paths"][entry.path][LowercaseMethod(entry.method)] = std::move(operation);
-
-            nlohmann::json getOperationDocument = {
-                {"operationId", "getOperation_" + entry.name},
-                {"summary", "Get details for " + entry.title},
-                {"responses", {{"200", {{"description", "Operation details."}, {"content", {{"application/json", {{"schema", {{"$ref", "#/components/schemas/OperationDocument"}}}}}}}}}}}};
-            document["paths"][OperationDocumentPath(entry)]["get"] = std::move(getOperationDocument);
-
-            nlohmann::json getSchema = {
-                {"operationId", "getSchema_" + entry.name},
-                {"summary", "Get the composed argument schema for " + entry.title},
-                {"responses", {{"200", {{"description", "Composed JSON Schema."}, {"content", {{"application/schema+json", {{"schema", BuildOperationSchema(entry, OpenApiOperationSchemaReference(entry))}}}}}}}}}};
-            document["paths"][OperationSchemaPath(entry)]["get"] = std::move(getSchema);
-
-            if (entry.responseSchema) {
-                nlohmann::json getResponseSchema = {
-                    {"operationId", "getResponseSchema_" + entry.name},
-                    {"summary", "Get the response schema for " + entry.title},
-                    {"responses", {{"200", {{"description", "Composed JSON Schema."}, {"content", {{"application/schema+json", {{"schema", BuildOperationResponseSchema(entry, OpenApiOperationResponseSchemaReference(entry))}}}}}}}}}};
-                document["paths"][OperationResponseSchemaPath(entry)]["get"] = std::move(getResponseSchema);
-            }
-
-            nlohmann::json getSkill = {
-                {"operationId", "getSkill_" + entry.name},
-                {"summary", "Get the generated skill for " + entry.title},
-                {"responses", {{"200", {{"description", "Operation skill instructions."}, {"content", {{"text/markdown", {{"schema", {{"type", "string"}}}}}}}}}}}};
-            document["paths"][OperationSkillPath(entry)]["get"] = std::move(getSkill);
-        }
-
-        const auto addDirectoryRoute = [&document](const std::string &path,
-                                                   const std::string &operationId,
-                                                   const std::string &summary) {
-            document["paths"][path]["get"] = {
-                {"operationId", operationId},
-                {"summary", summary},
-                {"responses", {{"200", {{"description", summary}, {"content", {{"application/json", {{"schema", {{"$ref", "#/components/schemas/OperationDirectory"}}}}}}}}}}}};
-        };
-
-        addDirectoryRoute("/api/v1/operations", "listOperationGroups", "List top-level operation groups");
-        addDirectoryRoute("/api/v1/skills", "listSkillGroups", "List top-level skill groups");
-        std::set<std::string> groupPaths;
-        for (const OperationEntry &entry : entries) {
-            std::string groupPath = ResourceGroupPath(entry);
-            while (!groupPath.empty()) {
-                groupPaths.insert(groupPath);
-                const std::size_t separator = groupPath.rfind('/');
-                if (separator == std::string::npos) {
-                    break;
-                }
-                groupPath.resize(separator);
-            }
-        }
-        for (const std::string &groupPath : groupPaths) {
-            addDirectoryRoute("/api/v1/operations/" + groupPath,
-                              "listOperations_" + groupPath,
-                              "List operations in " + groupPath);
-            addDirectoryRoute("/api/v1/skills/" + groupPath,
-                              "listSkills_" + groupPath,
-                              "List skills in " + groupPath);
-        }
-
-        const auto addJsonGet = [&document](const std::string &path,
-                                            const std::string &operationId,
-                                            const std::string &summary) {
-            document["paths"][path]["get"] = {
-                {"operationId", operationId},
-                {"summary", summary},
-                {"responses", {{"200", {{"description", summary}, {"content", {{"application/json", {{"schema", {{"type", "object"}}}}}}}}}}}};
-        };
-        addJsonGet("/api/v1/openapi.json", "getOpenApiDocument", "Get the OpenAPI document");
-
-        document["paths"]["/api/skill.md"]["get"] = {
-            {"operationId", "getApiSkill"},
-            {"summary", "Get API usage instructions"},
-            {"responses", {{"200", {{"description", "API usage instructions."}, {"content", {{"text/markdown", {{"schema", {{"type", "string"}}}}}}}}}}}};
-        document["paths"]["/api/docs"]["get"] = {
-            {"operationId", "getApiPlayground"},
-            {"summary", "Open the API playground"},
-            {"responses", {{"200", {{"description", "Bundled API playground page."}, {"content", {{"text/html", {{"schema", {{"type", "string"}}}}}}}}}}}};
-
-        return document;
+        response.set_header("X-Operation-Id", entry.name);
     }
 
     void ApiServer::Update()
@@ -1322,7 +444,6 @@ namespace tf3d::api
             serverThread.join();
         }
         server.reset();
-        CloseCallHistory();
     }
 
     bool ApiServer::IsRunning() const
@@ -1339,91 +460,7 @@ namespace tf3d::api
         snapshot.endpoint       = endpoint;
         snapshot.requestCount   = requestCount.load(std::memory_order_relaxed);
         snapshot.activeRequests = activeRequests.load(std::memory_order_relaxed);
-        std::lock_guard<std::mutex> lock(statsMutex);
-        snapshot.requestLog = requestLog;
         return snapshot;
-    }
-
-    void ApiServer::ClearRequestLog()
-    {
-        std::lock_guard<std::mutex> lock(statsMutex);
-        requestLog.clear();
-    }
-
-    void ApiServer::OpenCallHistory()
-    {
-        if (logsDirectory.empty()) {
-            return;
-        }
-        try {
-            const std::filesystem::path logPath(logsDirectory);
-            const std::filesystem::path callsDirectory = logPath.parent_path() / "ApiCalls";
-            std::filesystem::create_directories(callsDirectory);
-            const auto now     = std::chrono::system_clock::now();
-            const auto nowTime = std::chrono::system_clock::to_time_t(now);
-            std::tm localTime{};
-#ifdef _WIN32
-            localtime_s(&localTime, &nowTime);
-#else
-            localtime_r(&nowTime, &localTime);
-#endif
-            std::ostringstream filename;
-            filename << std::put_time(&localTime, "%Y-%m-%d_%H-%M-%S") << ".jsonl";
-            callHistoryPath = callsDirectory / filename.str();
-            callHistory.open(callHistoryPath, std::ios::out | std::ios::app);
-            if (!callHistory.is_open()) {
-                TF3D_LOG_ERROR("Could not open API request history file '{}'", callHistoryPath.string());
-                return;
-            }
-            callHistory << nlohmann::json{{"type", "session"},
-                                          {"startedAt", FormatTimestamp()},
-                                          {"application", "TerraForge3D"},
-                                          {"version", TERR3D_VERSION_STRING},
-                                          {"apiVersion", "v1"}}
-                               .dump()
-                        << '\n';
-            callHistory.flush();
-            TF3D_LOG_INFO("API request history file: {}", callHistoryPath.string());
-        } catch (const std::exception &exception) {
-            TF3D_LOG_ERROR("Could not initialize API request history: {}", exception.what());
-        }
-    }
-
-    void ApiServer::CloseCallHistory()
-    {
-        std::lock_guard<std::mutex> lock(statsMutex);
-        if (callHistory.is_open()) {
-            callHistory.flush();
-            callHistory.close();
-        }
-    }
-
-    void ApiServer::RecordRequest(const httplib::Request &request, const httplib::Response &response)
-    {
-        std::string preview = request.body.substr(0, MaxRequestPreviewLength);
-        if (request.body.size() > MaxRequestPreviewLength) {
-            preview += "...";
-        }
-        ApiRequestLogEntry entry{
-            FormatTimestamp(), request.method, request.path, response.status, std::move(preview)};
-        const nlohmann::json history = {
-            {"type", "request"},
-            {"timestamp", entry.timestamp},
-            {"method", entry.method},
-            {"path", entry.path},
-            {"status", entry.status},
-            {"body", entry.bodyPreview}};
-
-        requestCount.fetch_add(1, std::memory_order_relaxed);
-        std::lock_guard<std::mutex> lock(statsMutex);
-        requestLog.push_back(std::move(entry));
-        if (requestLog.size() > MaxRequestLogEntries) {
-            requestLog.erase(requestLog.begin());
-        }
-        if (callHistory.is_open()) {
-            callHistory << history.dump() << '\n';
-            callHistory.flush();
-        }
     }
 
 } // namespace tf3d::api
