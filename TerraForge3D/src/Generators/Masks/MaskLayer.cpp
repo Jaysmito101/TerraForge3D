@@ -133,7 +133,9 @@ namespace tf3d::generators
         }
 
         bool changed = false;
-        if (ImGui::BeginChild("Mask panel", ImVec2(0.0f, m_PanelHeight), true, ImGuiWindowFlags_NoScrollWithMouse)) {
+        if (ImGui::BeginChild("Mask panel", ImVec2(0.0f, m_PanelHeight), false,
+                              ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_NoScrollbar |
+                                  ImGuiWindowFlags_NoScrollWithMouse)) {
             m_MaskTool.ShowViewSettings(previewTexture);
             ImGui::Separator();
             changed       = ShowStageTabs();

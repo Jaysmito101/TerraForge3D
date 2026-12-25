@@ -126,7 +126,7 @@ namespace tf3d::generators
         bool m_PreviewVisible = true;
         renderer::DrawBrushSettings m_DrawSettings;
 
-        bool m_RequireUpdation  = true;
+        bool m_RequireUpdation  = false;
         bool m_IsEditing        = false;
         int m_PreviousBrushMode = 0;
 

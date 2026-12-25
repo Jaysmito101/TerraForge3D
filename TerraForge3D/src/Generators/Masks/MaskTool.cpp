@@ -14,6 +14,8 @@ namespace tf3d::generators
 
     namespace
     {
+        constexpr float kPreviewSize = 144.0f;
+
         bool IsValidStrokeMode(MaskStrokeMode mode, bool allowNegativeValues)
         {
             switch (mode) {
@@ -111,7 +113,6 @@ namespace tf3d::generators
     void MaskTool::OnResolutionChanged()
     {
         FinishActiveStroke();
-        m_RequireUpdation = true;
     }
 
     SerializerNode MaskTool::Save() const
@@ -263,8 +264,7 @@ namespace tf3d::generators
     void MaskTool::ShowViewSettings(GeneratorTexture *previewTexture)
     {
         if (previewTexture != nullptr) {
-            const float previewSize = glm::clamp(ImGui::GetContentRegionAvail().x * 0.4f, 96.0f, 160.0f);
-            ImGui::Image(previewTexture->GetTextureID(), ImVec2(previewSize, previewSize));
+            ImGui::Image(previewTexture->GetTextureID(), ImVec2(kPreviewSize, kPreviewSize));
             if (m_AllowNegativeValues)
                 ShowTooltip("Blue is negative, red is positive, gray is zero.");
             ImGui::SameLine();
