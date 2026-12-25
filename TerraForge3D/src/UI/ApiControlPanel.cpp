@@ -8,6 +8,8 @@
 
 #include "imgui/imgui.h"
 
+#include <string_view>
+
 namespace tf3d::ui
 {
 
@@ -20,7 +22,7 @@ namespace tf3d::ui
         m_AppState->apiServer->OnRequest([this](const api::ApiRequest &request) {
             constexpr std::size_t maxRequests = 100;
             std::lock_guard<std::mutex> lock(m_RequestsMutex);
-            m_Requests.push_back(request);
+            m_Requests.push_back({m_NextRequestId++, request});
             if (m_Requests.size() > maxRequests) {
                 m_Requests.pop_front();
             }
@@ -37,7 +39,6 @@ namespace tf3d::ui
         if (m_AppState == nullptr || !m_AppState->windows.apiControlPanel) {
             return;
         }
-        m_CopyMessage.clear();
 
         ImGui::Begin("API Server", &m_AppState->windows.apiControlPanel);
 
@@ -55,12 +56,10 @@ namespace tf3d::ui
             runtimeStatus = "Disabled";
         }
 
-        ImGui::Text("Status: %s", runtimeStatus);
-        ImGui::Text("Address: %s:%d", stats.host.c_str(), stats.port);
-        ImGui::Text("API: %s", stats.endpoint.c_str());
-        ImGui::Text("Requests: %llu", static_cast<unsigned long long>(stats.requestCount));
-        ImGui::SameLine();
-        ImGui::Text("Active: %llu", static_cast<unsigned long long>(stats.activeRequests));
+        ImGui::Text("%s at http://%s:%d", runtimeStatus, stats.host.c_str(), stats.port);
+        ImGui::Text("%llu requests, %llu active",
+                    static_cast<unsigned long long>(stats.requestCount),
+                    static_cast<unsigned long long>(stats.activeRequests));
         if (ImGui::Button("Copy API URL")) {
             ImGui::SetClipboardText(stats.endpoint.c_str());
             m_CopyMessage = "API URL copied.";
@@ -72,6 +71,7 @@ namespace tf3d::ui
             ImGui::SetClipboardText(playgroundUrl.c_str());
             m_CopyMessage = "Playground URL copied.";
         }
+        ImGui::SameLine();
         if (ImGui::Button("Copy agent prompt")) {
             const std::string skillGuideUrl = apiOrigin + "/api/skill.md";
             const std::string prompt =
@@ -108,38 +108,62 @@ namespace tf3d::ui
             ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", m_LastError.c_str());
         }
 
+        ImGui::Separator();
+        ShowRequests();
+        ImGui::End();
+    }
+
+    void ApiControlPanel::ShowRequests()
+    {
         std::lock_guard<std::mutex> lock(m_RequestsMutex);
-        if (ImGui::Button("Clear request log")) {
+
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Recent requests");
+        ImGui::SameLine();
+        if (ImGui::Button("Clear")) {
             m_Requests.clear();
         }
-
-        ImGui::Separator();
-        const bool childVisible = ImGui::BeginChild("##ApiRequestLog", ImVec2(0.0f, 0.0f), true);
-        if (childVisible) {
-            const bool wasAtBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
-            if (m_Requests.empty()) {
-                ImGui::TextDisabled("No API requests received yet.");
-            } else {
-                for (std::size_t index = 0; index < m_Requests.size(); ++index) {
-                    const auto &request = m_Requests[index];
-                    ImGui::PushID(static_cast<int>(index));
-                    ImGui::TextDisabled("[%s]", request.time.c_str());
-                    ImGui::SameLine();
-                    ImGui::Text("%s %s (%d)", request.method.c_str(), request.path.c_str(), request.status);
-                    if (ImGui::SmallButton("Copy body")) {
-                        ImGui::SetClipboardText(request.body.c_str());
-                        m_CopyMessage = "Request body copied.";
-                    }
-                    ImGui::Separator();
-                    ImGui::PopID();
-                }
-            }
-            if (wasAtBottom) {
-                ImGui::SetScrollHereY(1.0f);
-            }
+        if (m_Requests.empty()) {
+            ImGui::TextDisabled("No API requests received yet.");
+            return;
         }
-        ImGui::EndChild();
-        ImGui::End();
+
+        constexpr ImGuiTableFlags flags =
+            ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit;
+        if (!ImGui::BeginTable("##ApiRequests", 4, flags)) {
+            return;
+        }
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableSetupColumn("Time");
+        ImGui::TableSetupColumn("Result");
+        ImGui::TableSetupColumn("Call", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("##Copy");
+        ImGui::TableHeadersRow();
+
+        for (auto row = m_Requests.rbegin(); row != m_Requests.rend(); ++row) {
+            const auto &request = row->request;
+
+            constexpr std::string_view prefix = "/api/v1/";
+            const bool isOperation            = request.method == "POST" && request.path.starts_with(prefix);
+            const std::string call =
+                isOperation ? request.path.substr(prefix.size()) : request.method + " " + request.path;
+
+            ImGui::PushID(row->id);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(request.time.c_str());
+            ImGui::TableNextColumn();
+            ImGui::Text("%d %s", request.status, request.status < 400 ? "OK" : "Failed");
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(call.c_str());
+            ImGui::TableNextColumn();
+            if (!request.body.empty() && ImGui::SmallButton("Copy")) {
+                ImGui::SetClipboardText(request.body.c_str());
+                m_CopyMessage = "Request body copied.";
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
     }
 
 } // namespace tf3d::ui

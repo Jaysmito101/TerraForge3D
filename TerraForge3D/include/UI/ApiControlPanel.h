@@ -26,13 +26,21 @@ namespace tf3d::ui
         bool *IsWindowVisiblePtr();
 
     private:
+        struct RequestRow {
+            int id = 0;
+            api::ApiRequest request;
+        };
+
+        void ShowRequests();
+
         tf3d::data::ApplicationState *m_AppState = nullptr;
         bool m_RuntimeEnabled                    = false;
         bool m_RestartRequired                   = false;
         std::string m_LastError;
         std::string m_CopyMessage;
         std::mutex m_RequestsMutex;
-        std::deque<api::ApiRequest> m_Requests;
+        std::deque<RequestRow> m_Requests;
+        int m_NextRequestId = 0;
     };
 } // namespace tf3d::ui
 
