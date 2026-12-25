@@ -46,9 +46,11 @@ namespace tf3d::generators
 
         void OnResolutionChanged();
 
-        bool ShowSettings(tf3d::generators::GeneratorTexture *maskTexture,
-                          tf3d::generators::GeneratorTexture *previewTexture,
-                          bool showViewportMask = true);
+        void ShowViewSettings(tf3d::generators::GeneratorTexture *previewTexture);
+        bool ShowStrokeSettings();
+        bool UpdateInteraction(tf3d::generators::GeneratorTexture *maskTexture,
+                               bool showViewportMask = true);
+        void StopEditing();
         bool HideViewportOverlay(tf3d::generators::GeneratorTexture *maskTexture);
         State GetState() const;
         bool BeginStroke(MaskStroke stroke);
@@ -96,9 +98,17 @@ namespace tf3d::generators
         }
 
     private:
+        struct SharedBrush {
+            float size     = 0.2f;
+            float strength = 0.025f;
+            float falloff  = 0.5f;
+        };
+
         void UpdateViewportOverlay(tf3d::generators::GeneratorTexture *maskTexture,
                                    bool showBrush, bool showMask);
-        bool ShowStrokeSettings(int resolution);
+        bool ShowStrokeActions();
+        void ShowBrushSettings();
+        void StartEditing();
         bool UndoLastStroke();
         bool ApplyDrawing(int resolution);
         void FinishActiveStroke();
@@ -119,9 +129,9 @@ namespace tf3d::generators
         bool m_RequireUpdation  = true;
         bool m_IsEditing        = false;
         int m_PreviousBrushMode = 0;
-        uint64_t m_Id           = 0;
 
         static MaskTool *s_CurrentlyEditingMaskTool;
+        static SharedBrush s_Brush;
     };
 
 } // namespace tf3d::generators

@@ -56,16 +56,8 @@ namespace tf3d::generators
             changed             = true;
         }
 
-        changed |= ImGui::Checkbox("Use mask", &m_UIState.useMask);
-        if (m_UIState.useMask) {
-            if (ImGui::CollapsingHeader("Mask Tool")) {
-                changed |= ImGui::Checkbox("Invert mask", &m_UIState.invertMask);
-                if (m_MaskLayer != nullptr) {
-                    changed |= m_MaskLayer->ShowSettings(true);
-                }
-            }
-        } else if (m_MaskLayer != nullptr) {
-            ImGui::TextDisabled("Mask: Global");
+        if (m_MaskLayer != nullptr) {
+            changed |= m_MaskLayer->ShowOptionalSettings(m_UIState.useMask, m_UIState.invertMask);
         }
 
         if (changed) {

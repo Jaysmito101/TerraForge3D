@@ -85,15 +85,8 @@ namespace tf3d::generators
         changed |= ImGui::Checkbox("Enable Base Noise##BaseNoiseGenerator", &m_UIState.enabled);
         changed |= m_Inspector->Render();
 
-        changed |= ImGui::Checkbox("Use mask", &m_UIState.useMask);
-        if (m_UIState.useMask && m_MaskLayer != nullptr) {
-            if (ImGui::CollapsingHeader("Mask Tool")) {
-                changed |= ImGui::Checkbox("Invert mask", &m_UIState.invertMask);
-                changed |= m_MaskLayer->ShowSettings(true);
-            }
-        } else if (m_MaskLayer != nullptr) {
-            changed |= m_MaskLayer->HideViewportOverlay();
-            ImGui::TextDisabled("Mask: Global");
+        if (m_MaskLayer != nullptr) {
+            changed |= m_MaskLayer->ShowOptionalSettings(m_UIState.useMask, m_UIState.invertMask);
         }
         ImGui::PopID();
 

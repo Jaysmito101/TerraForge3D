@@ -94,20 +94,52 @@ namespace tf3d::generators
         }
     }
 
-    bool MaskLayer::ShowBaseSettings()
+    bool MaskLayer::ShowStageTabs()
     {
-        bool changed = false;
-        ImGui::SeparatorText("Mask base");
+        ImGui::TextWrapped("Both steps are always applied, in this order: the base is made first, then your custom edits go on top.");
+        if (!ImGui::BeginTabBar("Mask stages")) {
+            return false;
+        }
 
-        changed |= m_BaseMaskGenerator.ShowSettings();
-        if (m_BaseMaskGenerator.IsNone()) {
-            ImGui::TextDisabled("Starts from black; strokes are applied on top.");
-        } else {
-            ImGui::TextDisabled("Calculated from the current source terrain.");
+        bool changed = false;
+        if (ImGui::BeginTabItem("1. Base")) {
+            m_MaskTool.StopEditing();
+            ImGui::TextDisabled("%s", m_BaseMaskGenerator.IsNone()
+                                          ? "Starts from black."
+                                          : "Calculated from the source terrain.");
+            changed |= m_BaseMaskGenerator.ShowSettings();
+            ImGui::EndTabItem();
         }
-        if (m_AllowNegativeValues) {
-            ImGui::TextDisabled("Signed values are enabled: blue is negative, red is positive.");
+
+        const std::string editsLabel = "2. Custom edits (" + std::to_string(m_MaskTool.GetStrokes().size()) +
+                                       ")###Custom edits";
+        if (ImGui::BeginTabItem(editsLabel.c_str())) {
+            ImGui::TextDisabled("Painted on top of the base from step 1.");
+            changed |= m_MaskTool.ShowStrokeSettings();
+            ImGui::EndTabItem();
         }
+        ImGui::EndTabBar();
+        return changed;
+    }
+
+    bool MaskLayer::ShowMaskPanel()
+    {
+        GeneratorTexture *previewTexture = m_Texture.get();
+        if (m_AllowNegativeValues || m_MaskTool.GetInvertPreview()) {
+            EnsureVisualizationTexture();
+            previewTexture = m_Rasterizer.GetPreviewTexture(m_Texture.get(),
+                                                            m_VisualizationTexture.get(),
+                                                            m_MaskTool.GetInvertPreview());
+        }
+
+        bool changed = false;
+        if (ImGui::BeginChild("Mask panel", ImVec2(0.0f, m_PanelHeight), true, ImGuiWindowFlags_NoScrollWithMouse)) {
+            m_MaskTool.ShowViewSettings(previewTexture);
+            ImGui::Separator();
+            changed       = ShowStageTabs();
+            m_PanelHeight = ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y + ImGui::GetStyle().WindowPadding.y;
+        }
+        ImGui::EndChild();
         return changed;
     }
 
@@ -144,19 +176,31 @@ namespace tf3d::generators
 
     bool MaskLayer::ShowSettings(bool showViewportMask)
     {
-        bool changed = ShowBaseSettings();
-
-        GeneratorTexture *previewTexture = m_Texture.get();
-        if (m_AllowNegativeValues || m_MaskTool.GetInvertPreview()) {
-            EnsureVisualizationTexture();
-            previewTexture = m_Rasterizer.GetPreviewTexture(m_Texture.get(),
-                                                            m_VisualizationTexture.get(),
-                                                            m_MaskTool.GetInvertPreview());
-        }
-        changed |= m_MaskTool.ShowSettings(m_Texture.get(), previewTexture, showViewportMask);
+        ImGui::PushID(this);
+        bool changed = ShowMaskPanel();
+        ImGui::PopID();
+        changed |= m_MaskTool.UpdateInteraction(m_Texture.get(), showViewportMask);
 
         if (changed) {
             PublishState();
+        }
+        return changed;
+    }
+
+    bool MaskLayer::ShowOptionalSettings(bool &useMask, bool &invertMask)
+    {
+        bool changed = ImGui::Checkbox("Use mask", &useMask);
+        if (!useMask) {
+            changed |= HideViewportOverlay();
+            ImGui::TextDisabled("Mask: Global");
+            return changed;
+        }
+
+        if (ImGui::CollapsingHeader("Mask Tool")) {
+            changed |= ImGui::Checkbox("Invert mask", &invertMask);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Applies the effect where the mask is black. Changes the terrain.");
+            changed |= ShowSettings(true);
         }
         return changed;
     }

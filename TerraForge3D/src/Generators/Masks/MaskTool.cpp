@@ -4,7 +4,6 @@
 #include "Generators/GeneratorTexture.h"
 #include "Renderer/ObjectRenderer.h"
 #include "UI/ImGuiComponents.h"
-#include "Utils/Utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,17 +32,23 @@ namespace tf3d::generators
                    point.x >= 0.0f && point.x <= 1.0f &&
                    point.y >= 0.0f && point.y <= 1.0f;
         }
+
+        void ShowTooltip(const char *text)
+        {
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", text);
+        }
     } // namespace
 
     MaskTool *MaskTool::s_CurrentlyEditingMaskTool = nullptr;
+    MaskTool::SharedBrush MaskTool::s_Brush;
 
     MaskTool::MaskTool(tf3d::data::ApplicationState *state,
                        glm::vec3 vizColor,
                        bool allowNegativeValues)
         : m_AppState(state),
           m_AllowNegativeValues(allowNegativeValues),
-          m_VizColor(vizColor),
-          m_Id(utils::NextUniqueId())
+          m_VizColor(vizColor)
     {
     }
 
@@ -193,9 +198,9 @@ namespace tf3d::generators
     void MaskTool::StartActiveStroke(const glm::vec2 &position)
     {
         m_ActiveStroke          = MaskStroke{};
-        m_ActiveStroke.strength = glm::clamp(m_DrawSettings.m_BrushStrength, 0.0f, 1.0f);
-        m_ActiveStroke.size     = glm::max(m_DrawSettings.m_BrushSize, 0.000001f);
-        m_ActiveStroke.falloff  = glm::clamp(m_DrawSettings.m_BrushFalloff, 0.0f, 1.0f);
+        m_ActiveStroke.strength = glm::clamp(s_Brush.strength, 0.0f, 1.0f);
+        m_ActiveStroke.size     = glm::max(s_Brush.size, 0.000001f);
+        m_ActiveStroke.falloff  = glm::clamp(s_Brush.falloff, 0.0f, 1.0f);
         m_ActiveStroke.mode     = static_cast<MaskStrokeMode>(
             glm::clamp(m_DrawSettings.m_BrushMode, 0, m_AllowNegativeValues ? 2 : 1));
         m_ActiveStroke.points.push_back(position);
@@ -243,6 +248,9 @@ namespace tf3d::generators
         if (m_AppState == nullptr || m_AppState->rendererManager == nullptr)
             return;
 
+        m_DrawSettings.m_BrushSize       = s_Brush.size;
+        m_DrawSettings.m_BrushStrength   = s_Brush.strength;
+        m_DrawSettings.m_BrushFalloff    = s_Brush.falloff;
         m_DrawSettings.m_MaskTexture     = maskTexture != nullptr ? maskTexture->GetRendererID() : -1;
         m_DrawSettings.m_MaskColor       = m_VizColor;
         m_DrawSettings.m_ShowMask        = showMask;
@@ -252,91 +260,119 @@ namespace tf3d::generators
         m_AppState->rendererManager->GetObjectRenderer()->SetDrawBrushSettings(&m_DrawSettings);
     }
 
-    bool MaskTool::ShowStrokeSettings(int resolution)
+    void MaskTool::ShowViewSettings(GeneratorTexture *previewTexture)
     {
-        ImGui::PushID(m_Id);
-
-        bool changed = false;
-        if (!m_IsEditing && ImGui::Button("Edit mask")) {
-            if (s_CurrentlyEditingMaskTool != nullptr) {
-                s_CurrentlyEditingMaskTool->FinishActiveStroke();
-                s_CurrentlyEditingMaskTool->m_IsEditing = false;
-            }
-            m_IsEditing                = true;
-            s_CurrentlyEditingMaskTool = this;
-            changed                    = true;
+        if (previewTexture != nullptr) {
+            const float previewSize = glm::clamp(ImGui::GetContentRegionAvail().x * 0.4f, 96.0f, 160.0f);
+            ImGui::Image(previewTexture->GetTextureID(), ImVec2(previewSize, previewSize));
+            if (m_AllowNegativeValues)
+                ShowTooltip("Blue is negative, red is positive, gray is zero.");
+            ImGui::SameLine();
         }
 
-        const bool canUndo = m_HasActiveStroke || !m_Strokes.empty();
-        ImGui::BeginDisabled(!canUndo);
-        if (ImGui::Button("Undo stroke"))
-            changed |= UndoLastStroke();
-        ImGui::EndDisabled();
+        ImGui::BeginGroup();
+        ImGui::TextDisabled("View only");
+        ImGui::Checkbox("Show on terrain", &m_PreviewVisible);
+        ShowTooltip("The mask is always shown while editing.");
+        ImGui::Checkbox("Invert view", &m_InvertPreview);
+        ShowTooltip("Flips the colors shown here and on the terrain. The mask itself does not change.");
+        ImGui::EndGroup();
+    }
+
+    bool MaskTool::ShowStrokeActions()
+    {
+        const ImGuiStyle &style     = ImGui::GetStyle();
+        const float editButtonWidth = ImGui::CalcTextSize("Edit mask").x + style.FramePadding.x * 2.0f;
+        if (ImGui::Button(m_IsEditing ? "Done###ToggleEditing" : "Edit mask###ToggleEditing",
+                          ImVec2(editButtonWidth, 0.0f))) {
+            if (m_IsEditing)
+                StopEditing();
+            else
+                StartEditing();
+        }
+
+        bool changed          = false;
+        const bool hasStrokes = m_HasActiveStroke || !m_Strokes.empty();
         ImGui::SameLine();
-        ImGui::TextDisabled("Ctrl+Z");
-        if (m_IsEditing && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z)) {
+        ImGui::BeginDisabled(!hasStrokes);
+        if (ImGui::Button("Undo"))
             changed |= UndoLastStroke();
-        }
+        ShowTooltip("Removes the last stroke. Ctrl+Z while editing.");
+        ImGui::SameLine();
+        if (ImGui::Button("Clear"))
+            ImGui::OpenPopup("Clear strokes");
+        ImGui::EndDisabled();
 
-        if (m_IsEditing) {
-            if (ImGui::Button("Stop editing")) {
-                FinishActiveStroke();
-                m_IsEditing = false;
-                if (s_CurrentlyEditingMaskTool == this)
-                    s_CurrentlyEditingMaskTool = nullptr;
-                changed = true;
+        if (ImGui::BeginPopup("Clear strokes")) {
+            ImGui::TextUnformatted("Delete every stroke? This cannot be undone.");
+            if (ImGui::Button("Delete strokes")) {
+                changed |= ClearStrokes();
+                ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            ImGui::TextDisabled("Drag on the terrain to paint");
-
-            static const char *unsignedBrushModes[] = {"Paint", "Erase"};
-            static const char *signedBrushModes[]   = {"Paint positive", "Erase", "Paint negative"};
-            const char **brushModes                 = m_AllowNegativeValues ? signedBrushModes : unsignedBrushModes;
-            const int brushModeCount                = m_AllowNegativeValues ? IM_ARRAYSIZE(signedBrushModes)
-                                                                            : IM_ARRAYSIZE(unsignedBrushModes);
-            m_DrawSettings.m_BrushMode              = glm::clamp(m_DrawSettings.m_BrushMode, 0, brushModeCount - 1);
-            if (ShowComboBox("Brush mode", &m_DrawSettings.m_BrushMode, brushModes, brushModeCount)) {
-                m_PreviousBrushMode = m_DrawSettings.m_BrushMode;
-                changed             = true;
-            }
-            if (ImGui::SliderFloat("Brush size", &m_DrawSettings.m_BrushSize, 0.005f, 2.0f))
-                changed = true;
-            if (ImGui::SliderFloat("Falloff", &m_DrawSettings.m_BrushFalloff, 0.0f, 1.0f))
-                changed = true;
-            if (ImGui::SliderFloat("Strength", &m_DrawSettings.m_BrushStrength, 0.0f, 1.0f))
-                changed = true;
-            ImGui::TextDisabled("Shift+R:size     Shift+S:strength");
-            ImGui::TextDisabled("Shift+F:falloff  Ctrl:erase");
+            if (ImGui::Button("Cancel"))
+                ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
         }
-
-        ImGui::PopID();
 
         return changed;
     }
 
-    bool MaskTool::ShowSettings(GeneratorTexture *maskTexture,
-                                GeneratorTexture *previewTexture,
-                                bool showViewportMask)
+    void MaskTool::ShowBrushSettings()
+    {
+        int brushMode    = glm::clamp(m_DrawSettings.m_BrushMode, 0, m_AllowNegativeValues ? 2 : 1);
+        bool modeChanged = ImGui::RadioButton(m_AllowNegativeValues ? "Paint positive" : "Paint", &brushMode, 0);
+        ImGui::SameLine();
+        modeChanged |= ImGui::RadioButton("Erase", &brushMode, 1);
+        ShowTooltip("Hold Ctrl to erase.");
+        if (m_AllowNegativeValues) {
+            ImGui::SameLine();
+            modeChanged |= ImGui::RadioButton("Paint negative", &brushMode, 2);
+            ShowTooltip("Hold Shift to paint negative values.");
+        }
+        m_DrawSettings.m_BrushMode = brushMode;
+        if (modeChanged)
+            m_PreviousBrushMode = brushMode;
+
+        ImGui::SliderFloat("Brush size", &s_Brush.size, 0.005f, 2.0f);
+        ShowTooltip("Shift+R and scroll. The brush is shared by all masks.");
+        ImGui::SliderFloat("Falloff", &s_Brush.falloff, 0.0f, 1.0f);
+        ShowTooltip("Shift+F and scroll. The brush is shared by all masks.");
+        ImGui::SliderFloat("Strength", &s_Brush.strength, 0.0f, 1.0f);
+        ShowTooltip("Shift+S and scroll. The brush is shared by all masks.");
+    }
+
+    void MaskTool::StartEditing()
+    {
+        if (s_CurrentlyEditingMaskTool != nullptr)
+            s_CurrentlyEditingMaskTool->StopEditing();
+        m_IsEditing                = true;
+        s_CurrentlyEditingMaskTool = this;
+    }
+
+    void MaskTool::StopEditing()
+    {
+        FinishActiveStroke();
+        m_IsEditing = false;
+        if (s_CurrentlyEditingMaskTool == this)
+            s_CurrentlyEditingMaskTool = nullptr;
+    }
+
+    bool MaskTool::ShowStrokeSettings()
+    {
+        const bool changed = ShowStrokeActions();
+        ImGui::TextDisabled("%s", m_IsEditing ? "Drag on the terrain to paint." : "Press Edit mask to start painting.");
+        ShowBrushSettings();
+        return changed;
+    }
+
+    bool MaskTool::UpdateInteraction(GeneratorTexture *maskTexture, bool showViewportMask)
     {
         bool changed = std::exchange(m_RequireUpdation, false);
-
-        ImGui::Separator();
-        ImGui::Text("Mask Tool");
-        ImGui::TextDisabled("Paint strokes on top of the selected mask base.");
-        if (m_AllowNegativeValues) {
-            ImGui::TextDisabled("Signed preview: blue is negative, red is positive, gray is zero. Paint negative adds -1.");
-        }
-
-        ImGui::Checkbox("Show mask preview in viewport", &m_PreviewVisible);
-        ImGui::Checkbox("Invert preview", &m_InvertPreview);
-
-        if (previewTexture != nullptr) {
-            const float previewSize = glm::clamp(ImGui::GetContentRegionAvail().x, 160.0f, 512.0f);
-            ImGui::Image(previewTexture->GetTextureID(), ImVec2(previewSize, previewSize));
-        }
+        if (m_IsEditing && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z))
+            changed |= UndoLastStroke();
 
         const int resolution = maskTexture != nullptr ? glm::max(maskTexture->GetWidth(), 1) : 1;
-        changed |= ShowStrokeSettings(resolution);
 
         misc::ViewportManager *activeViewport = nullptr;
         if (m_AppState != nullptr) {
@@ -365,13 +401,13 @@ namespace tf3d::generators
                 if (shiftHeld) {
                     if (brushSizeShortcut) {
                         activeViewport->SetControlEnabled(false);
-                        m_DrawSettings.m_BrushSize = glm::clamp(m_DrawSettings.m_BrushSize + ImGui::GetIO().MouseWheel * 0.2f * (m_DrawSettings.m_BrushSize + 0.01f), 0.005f, 2.0f);
+                        s_Brush.size = glm::clamp(s_Brush.size + ImGui::GetIO().MouseWheel * 0.2f * (s_Brush.size + 0.01f), 0.005f, 2.0f);
                     } else if (brushStrengthShortcut) {
                         activeViewport->SetControlEnabled(false);
-                        m_DrawSettings.m_BrushStrength = glm::clamp(m_DrawSettings.m_BrushStrength + ImGui::GetIO().MouseWheel * 0.01f, 0.0f, 1.0f);
+                        s_Brush.strength = glm::clamp(s_Brush.strength + ImGui::GetIO().MouseWheel * 0.01f, 0.0f, 1.0f);
                     } else if (brushFalloffShortcut) {
                         activeViewport->SetControlEnabled(false);
-                        m_DrawSettings.m_BrushFalloff = glm::clamp(m_DrawSettings.m_BrushFalloff + ImGui::GetIO().MouseWheel * 0.05f, 0.0f, 1.0f);
+                        s_Brush.falloff = glm::clamp(s_Brush.falloff + ImGui::GetIO().MouseWheel * 0.05f, 0.0f, 1.0f);
                     }
 
                     if (m_AllowNegativeValues && !brushSizeShortcut && !brushStrengthShortcut &&
@@ -393,7 +429,7 @@ namespace tf3d::generators
             }
         }
 
-        UpdateViewportOverlay(maskTexture, showBrush, showViewportMask || m_IsEditing);
+        UpdateViewportOverlay(maskTexture, showBrush, m_IsEditing || (showViewportMask && m_PreviewVisible));
 
         changed |= std::exchange(m_RequireUpdation, false);
         return changed;
@@ -402,11 +438,7 @@ namespace tf3d::generators
     bool MaskTool::HideViewportOverlay(GeneratorTexture *maskTexture)
     {
         const bool hadActiveStroke = m_HasActiveStroke;
-        FinishActiveStroke();
-        m_IsEditing = false;
-        if (s_CurrentlyEditingMaskTool == this) {
-            s_CurrentlyEditingMaskTool = nullptr;
-        }
+        StopEditing();
         UpdateViewportOverlay(maskTexture, false, false);
         return hadActiveStroke;
     }

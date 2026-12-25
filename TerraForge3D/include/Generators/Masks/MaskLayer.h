@@ -43,6 +43,7 @@ namespace tf3d::generators
 
         void Resize(int size);
         bool ShowSettings(bool showViewportMask = true);
+        bool ShowOptionalSettings(bool &useMask, bool &invertMask);
         bool HideViewportOverlay();
         bool Apply(const State &state,
                    const GenerationContext *context,
@@ -121,7 +122,8 @@ namespace tf3d::generators
     private:
         static constexpr int32_t kMaxVisualizationResolution = 512;
 
-        bool ShowBaseSettings();
+        bool ShowMaskPanel();
+        bool ShowStageTabs();
         State CaptureState() const;
         void PublishState();
         bool Render(const State &state,
@@ -138,6 +140,7 @@ namespace tf3d::generators
         base::GeneratorState<State> m_State;
         std::shared_ptr<GeneratorTexture> m_Texture;
         std::unique_ptr<GeneratorTexture> m_VisualizationTexture;
+        float m_PanelHeight = 480.0f;
     };
 
 } // namespace tf3d::generators
