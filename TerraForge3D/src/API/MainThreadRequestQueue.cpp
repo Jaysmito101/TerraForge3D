@@ -18,14 +18,12 @@ namespace tf3d::api
     ApiResult MainThreadRequestQueue::Execute(Task task, std::chrono::milliseconds timeout)
     {
         if (!task) {
-            return ApiResult::Failure(ApiErrorType::InvalidTask,
-                                      "API request did not contain executable work");
+            return ApiFailure{errors::InvalidTask, "API request did not contain executable work"};
         }
         {
             std::lock_guard<std::mutex> lock(mutex);
             if (stopped) {
-                return ApiResult::Failure(ApiErrorType::Shutdown,
-                                          "TerraForge3D is shutting down");
+                return ApiFailure{errors::Shutdown, "TerraForge3D is shutting down"};
             }
         }
 
@@ -33,10 +31,9 @@ namespace tf3d::api
             try {
                 return task();
             } catch (const std::exception &exception) {
-                return ApiResult::Failure(ApiErrorType::TaskException, exception.what());
+                return ApiFailure{errors::TaskException, exception.what()};
             } catch (...) {
-                return ApiResult::Failure(ApiErrorType::TaskException,
-                                          "API main-thread task failed");
+                return ApiFailure{errors::TaskException, "API main-thread task failed"};
             }
         }
 
@@ -47,17 +44,14 @@ namespace tf3d::api
         {
             std::lock_guard<std::mutex> lock(mutex);
             if (stopped) {
-                return ApiResult::Failure(ApiErrorType::Shutdown,
-                                          "TerraForge3D is shutting down");
+                return ApiFailure{errors::Shutdown, "TerraForge3D is shutting down"};
             }
             requests.push(pending);
         }
 
         if (result.wait_for(timeout) != std::future_status::ready) {
             pending->cancelled.store(true, std::memory_order_release);
-            return ApiResult::Failure(
-                ApiErrorType::Timeout,
-                "TerraForge3D did not complete the API request before its deadline");
+            return ApiFailure{errors::Timeout, "TerraForge3D did not complete the API request before its deadline"};
         }
 
         return result.get();
@@ -86,16 +80,14 @@ namespace tf3d::api
                     pending->promise.set_value(pending->task());
                 } catch (const std::exception &exception) {
                     pending->promise.set_value(
-                        ApiResult::Failure(ApiErrorType::TaskException, exception.what()));
+                        ApiFailure{errors::TaskException, exception.what()});
                 } catch (...) {
                     pending->promise.set_value(
-                        ApiResult::Failure(ApiErrorType::TaskException,
-                                           "API main-thread task failed"));
+                        ApiFailure{errors::TaskException, "API main-thread task failed"});
                 }
             } else {
                 pending->promise.set_value(
-                    ApiResult::Failure(ApiErrorType::Cancelled,
-                                       "API request expired before execution"));
+                    ApiFailure{errors::Cancelled, "API request expired before execution"});
             }
 
             ++processed;
@@ -119,8 +111,7 @@ namespace tf3d::api
         while (!pendingRequests.empty()) {
             pendingRequests.front()->cancelled.store(true, std::memory_order_release);
             pendingRequests.front()->promise.set_value(
-                ApiResult::Failure(ApiErrorType::Shutdown,
-                                   "TerraForge3D is shutting down"));
+                ApiFailure{errors::Shutdown, "TerraForge3D is shutting down"});
             pendingRequests.pop();
         }
     }
