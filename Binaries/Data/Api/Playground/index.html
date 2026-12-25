@@ -365,7 +365,11 @@
 
       async function checkConnection() {
         try {
-          const result = await getJson("/api/v1/status");
+          const response = await fetch(apiUrl("/api/v1/status"), {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+          });
+          if (!response.ok) throw new Error("Request failed (" + response.status + ")");
+          const result = await response.json();
           setConnection(true, result && result.status ? String(result.status) : "Connected");
         } catch (_) {
           setConnection(false, "Unavailable");
@@ -551,8 +555,11 @@
         intro.append(el("h3", "section-heading", "Request"));
         intro.append(el("div", "section-copy", doc.method + " " + doc.path + " · Arguments are validated by the API before execution."));
         refContent.append(intro);
-        addParamList(refContent, "Path parameters", doc.pathParameters);
-        addParamList(refContent, "Query parameters", doc.queryParameters);
+        const properties = (doc.requestBodySchema && doc.requestBodySchema.properties) || {};
+        const required = (doc.requestBodySchema && doc.requestBodySchema.required) || [];
+        addParamList(refContent, "Arguments", Object.keys(properties).map((name) => ({
+          name: name, required: required.includes(name), schema: properties[name]
+        })));
         if (doc.requestBodySchema) {
           const body = el("section", "section");
           body.append(el("h3", "section-heading", "JSON body"));
@@ -595,49 +602,6 @@
         return {};
       }
 
-      function fieldInput(item, initial, scope) {
-        const schema = item.schema || {};
-        const field = el("label", "field");
-        const row = el("span", "field-label-row");
-        row.append(el("span", "field-label", item.name || "value"));
-        if (item.required) row.append(el("span", "required-mark", "*"));
-        field.append(row);
-        let input;
-        if (Array.isArray(schema.enum) && schema.enum.length) {
-          input = el("select", "field-input");
-          if (!item.required) {
-            const emptyOption = el("option", "", "Not set");
-            emptyOption.value = "";
-            emptyOption.selected = initial === undefined || initial === null;
-            input.append(emptyOption);
-          }
-          schema.enum.forEach((value) => {
-            const option = el("option", "", String(value));
-            option.value = String(value);
-            if (Object.is(value, initial)) option.selected = true;
-            input.append(option);
-          });
-        } else {
-          input = el("input", "field-input");
-          input.type = schema.type === "integer" || schema.type === "number" ? "number" : "text";
-          if (input.type === "number" && schema.type === "integer") input.step = "1";
-          else if (input.type === "number") input.step = "any";
-          input.value = initial === undefined || initial === null ? "" : String(initial);
-          input.placeholder = item.required ? "Required" : "Optional";
-        }
-        input.dataset.parameter = item.name;
-        input.dataset.parameterScope = scope;
-        input.dataset.valueType = typeName(schema);
-        input.dataset.required = item.required ? "true" : "false";
-        field.append(input);
-        if (schema.description) field.append(el("span", "field-hint", schema.description));
-        return field;
-      }
-
-      function parameterItems(doc, key) {
-        return Array.isArray(doc[key]) ? doc[key] : [];
-      }
-
       function renderRunner() {
         runnerContent.replaceChildren();
         const doc = state.document;
@@ -654,24 +618,6 @@
           el("span", "runner-path", doc.path || "")
         );
         runnerContent.append(target);
-        const pathParams = parameterItems(doc, "pathParameters");
-        const queryParams = parameterItems(doc, "queryParameters");
-        if (pathParams.length) {
-          const pathHeading = el("div", "args-heading");
-          pathHeading.append(el("span", "minor-heading", "Path parameters"));
-          runnerContent.append(pathHeading);
-          const list = el("div", "field-list");
-          pathParams.forEach((item) => list.append(fieldInput(item, item.required ? defaultValue(item.schema, 0) : undefined, "path")));
-          runnerContent.append(list);
-        }
-        if (queryParams.length) {
-          const queryHeading = el("div", "args-heading");
-          queryHeading.append(el("span", "minor-heading", "Query parameters"));
-          runnerContent.append(queryHeading);
-          const list = el("div", "field-list");
-          queryParams.forEach((item) => list.append(fieldInput(item, item.required ? defaultValue(item.schema, 0) : undefined, "query")));
-          runnerContent.append(list);
-        }
         if (doc.requestBodySchema) {
           const heading = el("div", "args-heading");
           heading.append(el("span", "minor-heading", "JSON body"));
@@ -739,49 +685,9 @@
         }
       }
 
-      function readParameterInputs() {
-        const values = { path: {}, query: {} };
-        const inputs = runnerContent.querySelectorAll("[data-parameter]");
-        for (const input of inputs) {
-          const name = input.dataset.parameter;
-          const scope = input.dataset.parameterScope;
-          const raw = input.value.trim();
-          if (!raw && input.dataset.required === "true") {
-            input.focus();
-            throw new Error(name + " is required.");
-          }
-          if (!raw) continue;
-          const valueType = input.dataset.valueType;
-          if (valueType === "integer" || valueType === "number") {
-            const number = Number(raw);
-            if (!Number.isFinite(number)) {
-              input.focus();
-              throw new Error(name + " must be a number.");
-            }
-            values[scope][name] = number;
-          } else if (valueType === "boolean") {
-            values[scope][name] = raw.toLowerCase() === "true";
-          } else {
-            values[scope][name] = raw;
-          }
-        }
-        return values;
-      }
-
       function buildRequest() {
         const doc = state.document;
-        const values = readParameterInputs();
-        let path = doc.path;
-        path = path.replace(/\{([^}]+)\}/g, (_, name) => {
-          if (!Object.prototype.hasOwnProperty.call(values.path, name)) throw new Error(name + " is required.");
-          return encodeURIComponent(String(values.path[name]));
-        });
-        const url = new URL(apiUrl(path));
-        parameterItems(doc, "queryParameters").forEach((parameter) => {
-          if (Object.prototype.hasOwnProperty.call(values.query, parameter.name)) {
-            url.searchParams.set(parameter.name, String(values.query[parameter.name]));
-          }
-        });
+        const url = new URL(apiUrl(doc.path));
         const options = { method: doc.method, headers: { "Accept": "application/json" } };
         if (doc.requestBodySchema) {
           const editor = document.getElementById("request-body");

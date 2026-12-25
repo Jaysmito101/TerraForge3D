@@ -49,17 +49,22 @@ operation links so you only load the relevant schema and instructions.
 
 ## Call an operation
 
-Use the method and path from the operation details. Path parameters go in the
-URL. For `GET`, send remaining values as URL query parameters. For `POST` and
-`PATCH`, send remaining values as a JSON object with
-`Content-Type: application/json`. The linked composed schema describes the
-complete validated argument object, including path parameters.
-
-For example, status is a read-only operation:
+Every operation is a `POST` to `/api/v1/<operation id>`. Send all arguments in
+one JSON object with `Content-Type: application/json`, and send `{}` when there
+are none. Nothing goes in the URL. The linked schema describes the complete
+argument object.
 
 ```sh
-curl "${API_BASE_URL}/api/v1/status"
+curl -X POST "${API_BASE_URL}/api/v1/status" \
+  -H "Content-Type: application/json" -d '{}'
+
+curl -X POST "${API_BASE_URL}/api/v1/biomes.move" \
+  -H "Content-Type: application/json" \
+  -d '{"BiomeId": "<id>", "TargetIndex": 0}'
 ```
+
+Some replies contain links such as `{"operationId": ..., "parameters": ...}`.
+To follow one, post its `parameters` to `/api/v1/<operationId>`.
 
 Viewport capture returns JPEG bytes with `Content-Type: image/jpeg`; its
 dimensions are returned in `X-Image-Width` and `X-Image-Height`. Other
