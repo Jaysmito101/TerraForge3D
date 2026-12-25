@@ -1,0 +1,26 @@
+{
+  "$include": "Common/Operation.json",
+  "Name": "tf3d.renderer.looks.apply",
+  "Method": "POST",
+  "Path": "/api/v1/scene/looks/actions/apply",
+  "Title": "Apply renderer look",
+  "Description": "Apply a renderer look by name. Settings that the look does not mention keep their values.",
+  "InputSchema": {
+    "$include": "Common/Object.json",
+    "properties": {
+      "Name": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "Name"
+    ]
+  },
+  "Annotations": {
+    "readOnlyHint": false
+  },
+  "Flags": [
+    "None"
+  ]
+}
