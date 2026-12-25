@@ -43,3 +43,6 @@
 [submodule "TerraForge3D/vendor/spdlog"]
 	path = TerraForge3D/vendor/spdlog
 	url = https://github.com/gabime/spdlog.git
+[submodule "TerraForge3D/vendor/reflect-cpp"]
+	path = TerraForge3D/vendor/reflect-cpp
+	url = https://github.com/getml/reflect-cpp
