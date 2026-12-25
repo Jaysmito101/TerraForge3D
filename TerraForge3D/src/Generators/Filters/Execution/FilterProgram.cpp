@@ -78,7 +78,7 @@ namespace tf3d::generators
                 scope.uniforms.Add(Member(runtime, "Uniforms", Object), m_Inspector);
                 AddFields(runtime, scope);
                 m_HasResolution      = runtime.contains("Resolution");
-                m_Program.resolution = ReadNumber(Member(runtime, "Resolution", 0), scope);
+                m_Program.resolution = ReadNumber(Member(runtime, "Resolution", 0));
                 m_Program.steps      = BuildSteps(runtime, scope, {});
 
                 std::vector<FilterPass *> passes;
@@ -103,7 +103,6 @@ namespace tf3d::generators
             struct Scope {
                 std::unordered_map<std::string, Binding> fields;
                 inspector::CustomInspectorUniforms uniforms;
-                nlohmann::json settings = nlohmann::json::object();
             };
 
             struct Position {
@@ -141,7 +140,7 @@ namespace tf3d::generators
                 }
             }
 
-            FilterNumber ReadNumber(const nlohmann::json &value, const Scope &scope) const
+            FilterNumber ReadNumber(const nlohmann::json &value) const
             {
                 if (value.is_number_integer()) {
                     return value.get<int32_t>();
@@ -153,18 +152,10 @@ namespace tf3d::generators
                     }
                     return FilterParameter{name};
                 }
-                if (value.is_object() && value.contains("Setting")) {
-                    const std::string name = value["Setting"].get<std::string>();
-                    const auto setting     = scope.settings.find(name);
-                    if (setting == scope.settings.end() || setting->is_object()) {
-                        Fail("references unknown or nested setting '" + name + "'");
-                    }
-                    return ReadNumber(*setting, scope);
-                }
-                Fail("expects a whole number, an inspector parameter or a Setting instead of " + value.dump());
+                Fail("expects a whole number or an inspector parameter instead of " + value.dump());
             }
 
-            std::vector<FilterStep> BuildSteps(const nlohmann::json &owner, Scope &scope, const Position &position)
+            std::vector<FilterStep> BuildSteps(const nlohmann::json &owner, const Scope &scope, const Position &position)
             {
                 const auto &declarations = Member(owner, "Steps", Array);
                 if (declarations.empty()) {
@@ -172,12 +163,12 @@ namespace tf3d::generators
                 }
                 std::vector<FilterStep> steps;
                 for (const auto &declaration : declarations) {
-                    if (declaration.contains("Shader")) {
-                        steps.push_back({ReadSchedule(declaration, "Every", FilterSchedule::Turn::Last, scope, position),
-                                         BuildPass(declaration, scope)});
-                    } else if (declaration.contains("Repeat")) {
-                        steps.push_back({ReadSchedule(declaration, "Every", FilterSchedule::Turn::Last, scope, position),
+                    if (declaration.contains("Repeat")) {
+                        steps.push_back({ReadSchedule(declaration, "Every", FilterSchedule::Turn::Last, position),
                                          BuildLoop(declaration, scope)});
+                    } else if (declaration.contains("Shader")) {
+                        steps.push_back({ReadSchedule(declaration, "Every", FilterSchedule::Turn::Last, position),
+                                         BuildPass(declaration, scope)});
                     } else {
                         std::ranges::move(BuildGroup(declaration, scope, position), std::back_inserter(steps));
                     }
@@ -186,7 +177,7 @@ namespace tf3d::generators
             }
 
             FilterSchedule ReadSchedule(const nlohmann::json &declaration, const char *key, FilterSchedule::Turn turn,
-                                        const Scope &scope, const Position &position) const
+                                        const Position &position) const
             {
                 if (!declaration.contains(key)) {
                     return position.schedule.value_or(FilterSchedule{});
@@ -197,27 +188,30 @@ namespace tf3d::generators
                 if (position.schedule) {
                     Fail("uses " + std::string(key) + " inside a group that already has an Interval");
                 }
-                return {ReadNumber(declaration[key], scope), turn};
+                return {ReadNumber(declaration[key]), turn};
             }
 
-            FilterLoop BuildLoop(const nlohmann::json &declaration, Scope &scope)
+            FilterLoop BuildLoop(const nlohmann::json &declaration, const Scope &scope)
             {
-                RequireKeys(declaration, "a Repeat step", {"Repeat", "StepsPerIterationAt512", "Steps", "Every"});
+                const bool singlePass = declaration.contains("Shader");
+                if (!singlePass) {
+                    RequireKeys(declaration, "a Repeat step", {"Repeat", "StepsPerIterationAt512", "Steps", "Every"});
+                }
                 FilterLoop loop;
                 loop.index         = m_Program.loopCount++;
                 const auto &repeat = declaration["Repeat"];
                 const bool halving = repeat.is_object() && repeat.contains("HalveFrom");
                 if (halving) {
                     RequireKeys(repeat, "Repeat", {"HalveFrom"});
-                    loop.repeat = FilterRepeatHalving{ReadNumber(repeat["HalveFrom"], scope)};
+                    loop.repeat = FilterRepeatHalving{ReadNumber(repeat["HalveFrom"])};
                 } else {
                     FilterRepeatCount count;
                     if (repeat.is_object() && repeat.contains("Count")) {
                         RequireKeys(repeat, "Repeat", {"First", "Count"});
-                        count.later = ReadNumber(repeat["Count"], scope);
-                        count.first = repeat.contains("First") ? ReadNumber(repeat["First"], scope) : count.later;
+                        count.later = ReadNumber(repeat["Count"]);
+                        count.first = repeat.contains("First") ? ReadNumber(repeat["First"]) : count.later;
                     } else {
-                        count.first = count.later = ReadNumber(repeat, scope);
+                        count.first = count.later = ReadNumber(repeat);
                     }
                     count.stepsPerCountAt512 = declaration.value("StepsPerIterationAt512", 0.0f);
                     loop.repeat              = std::move(count);
@@ -225,31 +219,25 @@ namespace tf3d::generators
                 if (halving && declaration.contains("StepsPerIterationAt512")) {
                     Fail("combines StepsPerIterationAt512 with HalveFrom");
                 }
-                loop.steps = BuildSteps(declaration, scope, {true, std::nullopt});
+                if (singlePass) {
+                    nlohmann::json pass = declaration;
+                    for (const char *key : {"Repeat", "StepsPerIterationAt512", "Every"}) {
+                        pass.erase(key);
+                    }
+                    loop.steps.push_back({FilterSchedule{}, BuildPass(pass, scope)});
+                } else {
+                    loop.steps = BuildSteps(declaration, scope, {true, std::nullopt});
+                }
                 return loop;
             }
 
-            std::vector<FilterStep> BuildGroup(const nlohmann::json &declaration, Scope &parent, Position position)
+            std::vector<FilterStep> BuildGroup(const nlohmann::json &declaration, const Scope &scope, Position position)
             {
-                RequireKeys(declaration, "a step without Shader or Repeat",
-                            {"Interval", "Inputs", "Outputs", "Settings", "Uniforms", "Fields", "Steps"});
-                Scope scope;
-                scope.settings = Member(declaration, "Settings", Object);
-                scope.uniforms = parent.uniforms;
-                scope.uniforms.Add(Member(declaration, "Uniforms", Object), m_Inspector);
-                for (const auto &[name, source] : Member(declaration, "Inputs", Object).items()) {
-                    Declare(scope, name, {Find(parent, source.get<std::string>()).field, true});
-                }
-                AddFields(declaration, scope);
-
+                RequireKeys(declaration, "a step without Shader or Repeat", {"Interval", "Steps"});
                 if (declaration.contains("Interval")) {
-                    position.schedule = ReadSchedule(declaration, "Interval", FilterSchedule::Turn::First, scope, position);
+                    position.schedule = ReadSchedule(declaration, "Interval", FilterSchedule::Turn::First, position);
                 }
-                auto steps = BuildSteps(declaration, scope, position);
-                for (const auto &[name, source] : Member(declaration, "Outputs", Object).items()) {
-                    Declare(parent, name, {Find(scope, source.get<std::string>()).field, true});
-                }
-                return steps;
+                return BuildSteps(declaration, scope, position);
             }
 
             FilterPass BuildPass(const nlohmann::json &declaration, const Scope &scope) const
@@ -265,7 +253,7 @@ namespace tf3d::generators
                 pass.shader   = std::filesystem::path(path).replace_extension().generic_string();
                 pass.uniforms = scope.uniforms;
                 pass.uniforms.Add(Member(declaration, "Uniforms", Object), m_Inspector);
-                pass.cost = ReadNumber(Member(declaration, "Cost", 1), scope);
+                pass.cost = ReadNumber(Member(declaration, "Cost", 1));
 
                 const std::string dispatch = declaration.value("Dispatch", "Grid");
                 if (dispatch != "Grid" && dispatch != "Lines") {
