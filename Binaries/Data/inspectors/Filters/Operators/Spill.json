@@ -1,9 +1,0 @@
-{
-  "Interval": 48,
-  "Inputs": { "Surface": "Bed" },
-  "Uniforms": { "u_SpillGrade": 0.002 },
-  "Fields": { "Spill": "R32F" },
-  "Steps": [
-    { "$include": "./SpillPasses.json" }
-  ]
-}
