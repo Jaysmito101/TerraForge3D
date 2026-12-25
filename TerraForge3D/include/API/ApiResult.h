@@ -2,9 +2,11 @@
 
 #include <nlohmann/json.hpp>
 
+#include <concepts>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -12,166 +14,53 @@
 namespace tf3d::api
 {
 
-    enum class ApiErrorType : std::uint8_t {
-        InvalidArguments = 0,
-        InvalidTask,
-        Shutdown,
-        TaskException,
-        Timeout,
-        Cancelled,
-        ViewportReadFailed,
-        JpegEncodeFailed,
-        ViewportNotFound,
-        GenerationRequestNotFound,
-        BiomeNotFound,
-        FilterNotFound,
-        FilterDefinitionNotFound
+    struct ApiError {
+        int status;
+        std::string_view code;
     };
 
-    inline constexpr std::string_view ApiErrorTypeToCode(ApiErrorType type)
+    namespace errors
     {
-        switch (type) {
-            case ApiErrorType::InvalidArguments:
-                return "invalid_arguments";
-            case ApiErrorType::InvalidTask:
-                return "invalid_task";
-            case ApiErrorType::Shutdown:
-                return "shutdown";
-            case ApiErrorType::TaskException:
-                return "task_exception";
-            case ApiErrorType::Timeout:
-                return "timeout";
-            case ApiErrorType::Cancelled:
-                return "cancelled";
-            case ApiErrorType::ViewportReadFailed:
-                return "viewport_read_failed";
-            case ApiErrorType::JpegEncodeFailed:
-                return "jpeg_encode_failed";
-            case ApiErrorType::ViewportNotFound:
-                return "viewport_not_found";
-            case ApiErrorType::GenerationRequestNotFound:
-                return "generation_request_not_found";
-            case ApiErrorType::BiomeNotFound:
-                return "biome_not_found";
-            case ApiErrorType::FilterNotFound:
-                return "filter_not_found";
-            case ApiErrorType::FilterDefinitionNotFound:
-                return "filter_definition_not_found";
-        }
-        return "unknown";
-    }
-
-    inline constexpr int ApiErrorTypeToHttpStatus(ApiErrorType type)
-    {
-        switch (type) {
-            case ApiErrorType::InvalidArguments:
-                return 400;
-            case ApiErrorType::ViewportNotFound:
-            case ApiErrorType::GenerationRequestNotFound:
-            case ApiErrorType::BiomeNotFound:
-            case ApiErrorType::FilterNotFound:
-            case ApiErrorType::FilterDefinitionNotFound:
-                return 404;
-            case ApiErrorType::Timeout:
-                return 504;
-            case ApiErrorType::Shutdown:
-            case ApiErrorType::Cancelled:
-                return 503;
-            case ApiErrorType::InvalidTask:
-            case ApiErrorType::TaskException:
-            case ApiErrorType::ViewportReadFailed:
-            case ApiErrorType::JpegEncodeFailed:
-                return 500;
-        }
-        return 500;
-    }
-
-    struct ApiJsonBody {
-        nlohmann::json value = nlohmann::json::object();
-    };
-
-    struct ApiBinaryBody {
-        std::string contentType;
-        std::vector<std::uint8_t> bytes;
-        nlohmann::json metadata = nlohmann::json::object();
-    };
+        inline constexpr ApiError InvalidArguments{400, "invalid_arguments"};
+        inline constexpr ApiError ViewportNotFound{404, "viewport_not_found"};
+        inline constexpr ApiError GenerationRequestNotFound{404, "generation_request_not_found"};
+        inline constexpr ApiError BiomeNotFound{404, "biome_not_found"};
+        inline constexpr ApiError FilterNotFound{404, "filter_not_found"};
+        inline constexpr ApiError FilterDefinitionNotFound{404, "filter_definition_not_found"};
+        inline constexpr ApiError InvalidTask{500, "invalid_task"};
+        inline constexpr ApiError TaskException{500, "task_exception"};
+        inline constexpr ApiError ViewportReadFailed{500, "viewport_read_failed"};
+        inline constexpr ApiError JpegEncodeFailed{500, "jpeg_encode_failed"};
+        inline constexpr ApiError Shutdown{503, "shutdown"};
+        inline constexpr ApiError Cancelled{503, "cancelled"};
+        inline constexpr ApiError Timeout{504, "timeout"};
+    } // namespace errors
 
     struct ApiFailure {
-        ApiErrorType type = ApiErrorType::InvalidArguments;
+        ApiError error;
         std::string message;
         nlohmann::json details = nlohmann::json::object();
     };
 
-    class ApiResult
-    {
-    public:
-        ApiResult() = default;
-
-        [[nodiscard]] bool IsSuccess() const
-        {
-            return !std::holds_alternative<ApiFailure>(outcome);
-        }
-
-        [[nodiscard]] const ApiJsonBody *JsonBody() const
-        {
-            return std::get_if<ApiJsonBody>(&outcome);
-        }
-
-        [[nodiscard]] const ApiBinaryBody *BinaryBody() const
-        {
-            return std::get_if<ApiBinaryBody>(&outcome);
-        }
-
-        [[nodiscard]] const ApiFailure *Failure() const
-        {
-            return std::get_if<ApiFailure>(&outcome);
-        }
-
-        static ApiResult Success(nlohmann::json value = nlohmann::json::object(), std::string operation = {})
-        {
-            return ApiResult(ApiJsonBody{std::move(value)}, std::move(operation));
-        }
-
-        static ApiResult SuccessWithBinary(
-            nlohmann::json metadata,
-            std::string contentType,
-            std::vector<std::uint8_t> bytes,
-            std::string operation = {})
-        {
-            return ApiResult(
-                ApiBinaryBody{std::move(contentType), std::move(bytes), std::move(metadata)},
-                std::move(operation));
-        }
-
-        static ApiResult Failure(
-            ApiErrorType type,
-            std::string message,
-            nlohmann::json details = nlohmann::json::object())
-        {
-            return ApiResult(ApiFailure{type, std::move(message), std::move(details)});
-        }
-
-        std::string operationId;
-
-    private:
-        using Outcome = std::variant<ApiJsonBody, ApiBinaryBody, ApiFailure>;
-
-        explicit ApiResult(ApiJsonBody body, std::string operation = {})
-            : operationId(std::move(operation)), outcome(std::move(body))
-        {
-        }
-
-        explicit ApiResult(ApiBinaryBody body, std::string operation = {})
-            : operationId(std::move(operation)), outcome(std::move(body))
-        {
-        }
-
-        explicit ApiResult(ApiFailure failure)
-            : outcome(std::move(failure))
-        {
-        }
-
-        Outcome outcome = ApiJsonBody{};
+    struct JpegImage {
+        std::vector<std::uint8_t> bytes;
+        int width  = 0;
+        int height = 0;
     };
+
+    template <typename... T>
+    struct OneOf : std::variant<T...> {
+        template <typename U>
+            requires(std::same_as<std::remove_cvref_t<U>, T> || ...)
+        OneOf(U &&value)
+            : std::variant<T...>(std::forward<U>(value))
+        {
+        }
+    };
+
+    template <typename T>
+    using Result = OneOf<T, ApiFailure>;
+
+    using ApiResult = OneOf<nlohmann::json, JpegImage, ApiFailure>;
 
 } // namespace tf3d::api
