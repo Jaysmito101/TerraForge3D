@@ -290,7 +290,8 @@ function Invoke-Configure {
         "-S", $RootDir,
         "-B", $BuildDir,
         "-G", $GeneratorInfo.Name,
-        "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+        "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+        "-DTF3D_ENABLE_API=ON"
     )
 
     if ($GeneratorInfo.MultiConfig) {
@@ -356,6 +357,12 @@ function Sync-CompileCommands {
     }
 }
 
+function Test-ApiEnabled {
+    $CachePath = Join-Path $BuildDir "CMakeCache.txt"
+    return (Test-Path $CachePath) -and
+        [bool](Select-String -Path $CachePath -Pattern "^TF3D_ENABLE_API:BOOL=ON$" -Quiet)
+}
+
 function Ensure-Configured {
     $CachePath = Join-Path $BuildDir "CMakeCache.txt"
 
@@ -383,7 +390,7 @@ function Ensure-Configured {
         }
     }
 
-    if ($Reconfigure -or -not (Test-Path $CachePath)) {
+    if ($Reconfigure -or -not (Test-ApiEnabled)) {
         Invoke-Configure
     }
 }
@@ -490,7 +497,7 @@ function Get-ExecutablePath {
 
 function Invoke-Run {
     $Executable = Get-ExecutablePath
-    if ($Rebuild -or -not (Test-Path $Executable)) {
+    if ($Rebuild -or -not (Test-Path $Executable) -or -not (Test-ApiEnabled)) {
         Invoke-Build
     }
 
