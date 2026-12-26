@@ -15,14 +15,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0,
-        0.35
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0, 0.35],
+      "Constraints": [0, 1],
       "Label": "Distance range",
       "Description": "Normalized distance range to include."
     }

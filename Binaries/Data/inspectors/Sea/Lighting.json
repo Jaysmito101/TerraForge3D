@@ -9,10 +9,7 @@
       "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        4.0
-      ],
+      "Constraints": [0.0, 4.0],
       "Label": "Reflection",
       "Description": "Strength of the sky and terrain reflection. One is physically correct."
     },
@@ -22,10 +19,7 @@
       "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        3.0
-      ],
+      "Constraints": [0.0, 3.0],
       "Label": "Refraction",
       "Description": "How much the waves distort the view of the seabed."
     },
@@ -35,10 +29,7 @@
       "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        4.0
-      ],
+      "Constraints": [0.0, 4.0],
       "Label": "Sun Glitter",
       "Description": "Brightness of the sun reflected by the waves. One is physically correct."
     },
@@ -48,10 +39,7 @@
       "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        4.0
-      ],
+      "Constraints": [0.0, 4.0],
       "Label": "Subsurface Scatter",
       "Description": "Glow of the shallow color inside shallow water and backlit wave crests."
     },
@@ -61,10 +49,7 @@
       "Default": 1.0,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        2.0
-      ],
+      "Constraints": [0.0, 2.0],
       "Label": "Caustics",
       "Description": "Strength of the light patterns that waves focus onto the seabed."
     }

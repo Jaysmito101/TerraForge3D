@@ -50,12 +50,7 @@
           "Default": 0.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Scales the overall height amplitude of the generated shape.",
           "Tooltip": "Adjust the overall strength of this base shape."
         },
@@ -64,12 +59,7 @@
           "Type": "Float",
           "Default": 0.4,
           "Widget": "Slider",
-          "Constraints": [
-            0.03,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0.03, 1, 0, 0],
           "Description": "Controls the size of the primary radial feature.",
           "Tooltip": "Increase radius to affect a larger area."
         },
@@ -78,12 +68,7 @@
           "Type": "Float",
           "Default": 0.634,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [0, 2, 0, 0],
           "Description": "Controls how deeply the generated feature cuts into the terrain.",
           "Tooltip": "Increase depth for a stronger depression or relief."
         },
@@ -93,12 +78,7 @@
           "Default": 0,
           "Widget": "Slider",
           "Label": "Inner Falloff",
-          "Constraints": [
-            0,
-            0.999,
-            0,
-            0
-          ],
+          "Constraints": [0, 0.999, 0, 0],
           "Description": "Controls the inner falloff value used by the Crater base shape.",
           "Tooltip": "Adjust inner falloff to change the generated terrain."
         },
@@ -107,12 +87,7 @@
           "Type": "Float",
           "Default": 0.179,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [0, 2, 0, 0],
           "Description": "Controls the vertical height of the generated feature.",
           "Tooltip": "Adjust the feature's elevation contribution."
         },
@@ -122,12 +97,7 @@
           "Default": 0.8,
           "Widget": "Slider",
           "Label": "Outer Falloff",
-          "Constraints": [
-            0.01,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0.01, 1, 0, 0],
           "Description": "Controls the outer falloff value used by the Crater base shape.",
           "Tooltip": "Adjust outer falloff to change the generated terrain."
         },
@@ -137,12 +107,7 @@
           "Type": "Float",
           "Default": 0.3,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Height of the peak in the middle of the crater, relative to its depth.",
           "Tooltip": "Large impacts rebound into a central peak. Set it to zero for a plain bowl."
         }
@@ -169,12 +134,7 @@
           "Default": 0.2,
           "Widget": "Slider",
           "Label": "Large Distortion",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls the amount of broad-scale distortion.",
           "Tooltip": "Increase this value for larger irregular shape changes."
         },
@@ -184,12 +144,7 @@
           "Default": 0.7,
           "Widget": "Slider",
           "Label": "Small Distortion",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls the amount of fine-scale distortion.",
           "Tooltip": "Increase this value for more detailed irregularity."
         },
@@ -199,12 +154,7 @@
           "Default": 0.2,
           "Widget": "Slider",
           "Label": "Large Noise",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls broad noise variation in the shape.",
           "Tooltip": "Increase this value for stronger large-scale noise."
         },
@@ -214,12 +164,7 @@
           "Default": 0.7,
           "Widget": "Slider",
           "Label": "Small Noise",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls fine noise variation in the shape.",
           "Tooltip": "Increase this value for stronger small-scale noise."
         },
@@ -229,12 +174,7 @@
           "Default": 0,
           "Widget": "Slider",
           "Label": "Inside Noise",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls noise applied inside the primary feature.",
           "Tooltip": "Increase this value to make the interior more varied."
         },
@@ -244,12 +184,7 @@
           "Default": 0.5,
           "Widget": "Slider",
           "Label": "Outside Noise",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls noise applied outside the primary feature.",
           "Tooltip": "Increase this value to add more surrounding terrain variation."
         }
@@ -267,29 +202,16 @@
           "Type": "Float",
           "Default": 0,
           "Widget": "Slider",
-          "Constraints": [
-            -180,
-            180,
-            0,
-            0
-          ],
+          "Constraints": [-180, 180, 0, 0],
           "Description": "Rotates the shape's sampling coordinates around the terrain center.",
           "Tooltip": "Use rotation to change the direction of directional features."
         },
         {
           "Name": "Position",
           "Type": "Vector2",
-          "Default": [
-            0,
-            0
-          ],
+          "Default": [0, 0],
           "Widget": "Slider",
-          "Constraints": [
-            -1,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [-1, 1, 0, 0],
           "Description": "Controls the normalized location of the primary feature.",
           "Tooltip": "Move the feature within the terrain using its normalized coordinates."
         }

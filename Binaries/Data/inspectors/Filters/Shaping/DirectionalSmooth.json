@@ -4,7 +4,10 @@
   "Category": "Shaping",
   "Description": "Smooths fine terrain variation along the chosen horizontal angle where that direction faces uphill.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/directional_smooth/directional_smooth",
@@ -32,10 +35,7 @@
             "Type": "Float",
             "Default": 0.0,
             "Widget": "Slider",
-            "Constraints": [
-              -180.0,
-              180.0
-            ],
+            "Constraints": [-180.0, 180.0],
             "Label": "Angle",
             "Description": "Sets the horizontal smoothing direction; strength is masked by uphill slope alignment."
           },
@@ -44,10 +44,7 @@
             "Type": "Float",
             "Default": 0.3,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Feather",
             "Description": "Softens the fade where the uphill slope turns away from the selected direction."
           }
@@ -65,10 +62,7 @@
             "Type": "Float",
             "Default": 12.0,
             "Widget": "Slider",
-            "Constraints": [
-              1.0,
-              32.0
-            ],
+            "Constraints": [1.0, 32.0],
             "Label": "Radius",
             "Description": "Radius in pixels at 1K map resolution. It scales with map resolution to keep the terrain-space effect consistent."
           },
@@ -77,10 +71,7 @@
             "Type": "Float",
             "Default": 1.0,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Strength",
             "Description": "Blends between the original height and the directionally smoothed result."
           }

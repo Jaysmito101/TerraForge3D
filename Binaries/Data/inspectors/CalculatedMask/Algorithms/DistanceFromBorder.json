@@ -9,14 +9,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0,
-        0.25
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0, 0.25],
+      "Constraints": [0, 1],
       "Label": "Border distance",
       "Description": "Normalized border distance range to include."
     }

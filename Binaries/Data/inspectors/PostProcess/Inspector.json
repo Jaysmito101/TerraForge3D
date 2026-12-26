@@ -7,10 +7,7 @@
       "Type": "Float",
       "Default": 1.1,
       "Widget": "Slider",
-      "Constraints": [
-        -6.0,
-        6.0
-      ],
+      "Constraints": [-6.0, 6.0],
       "Label": "Exposure",
       "Description": "Brightness of the image in photographic stops. Each step of one doubles or halves the light."
     },
@@ -19,16 +16,8 @@
       "Type": "Int",
       "Default": 0,
       "Widget": "Dropdown",
-      "Options": [
-        "AgX",
-        "ACES",
-        "None"
-      ],
-      "OptionValues": [
-        0,
-        1,
-        2
-      ],
+      "Options": ["AgX", "ACES", "None"],
+      "OptionValues": [0, 1, 2],
       "Label": "Tone Mapping",
       "Description": "Curve that fits bright scene light into the display range. AgX keeps color and detail in highlights, ACES is punchier, and None clips."
     },
@@ -37,10 +26,7 @@
       "Type": "Float",
       "Default": 1.3,
       "Widget": "Slider",
-      "Constraints": [
-        0.5,
-        2.0
-      ],
+      "Constraints": [0.5, 2.0],
       "Label": "Contrast",
       "Description": "Strength of the S-curve around mid gray. One leaves the image unchanged."
     },
@@ -49,10 +35,7 @@
       "Type": "Float",
       "Default": 1.0,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        2.0
-      ],
+      "Constraints": [0.0, 2.0],
       "Label": "Saturation",
       "Description": "Color strength of the final image. One leaves the image unchanged."
     },
@@ -61,10 +44,7 @@
       "Type": "Float",
       "Default": 0.4,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Vignette",
       "Description": "Darkening toward the corners of the image."
     },
@@ -73,10 +53,7 @@
       "Type": "Float",
       "Default": 0.0,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Edge Blur",
       "Description": "Lens blur toward the edges of the image, which gives a miniature look."
     },
@@ -85,10 +62,7 @@
       "Type": "Float",
       "Default": 0.0,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        0.1
-      ],
+      "Constraints": [0.0, 0.1],
       "Label": "Film Grain",
       "Description": "Fine static noise over the image."
     }
@@ -106,10 +80,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            0.0,
-            0.5
-          ],
+          "Constraints": [0.0, 0.5],
           "Label": "Black Point",
           "Description": "Brightness that becomes pure black. Higher values deepen the shadows."
         },
@@ -118,10 +89,7 @@
           "Type": "Float",
           "Default": 1.0,
           "Widget": "Slider",
-          "Constraints": [
-            0.5,
-            1.0
-          ],
+          "Constraints": [0.5, 1.0],
           "Label": "White Point",
           "Description": "Brightness that becomes pure white. Lower values brighten the highlights."
         },
@@ -130,10 +98,7 @@
           "Type": "Float",
           "Default": 1.0,
           "Widget": "Slider",
-          "Constraints": [
-            0.2,
-            3.0
-          ],
+          "Constraints": [0.2, 3.0],
           "Label": "Midtones",
           "Description": "Brightness of the middle tones. Black and white stay in place, and one leaves the image unchanged."
         },
@@ -142,10 +107,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -1.0,
-            1.0
-          ],
+          "Constraints": [-1.0, 1.0],
           "Label": "Shadows",
           "Description": "Brighten or darken only the dark parts of the image."
         },
@@ -154,10 +116,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -1.0,
-            1.0
-          ],
+          "Constraints": [-1.0, 1.0],
           "Label": "Highlights",
           "Description": "Brighten or darken only the bright parts of the image."
         }
@@ -175,10 +134,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -1.0,
-            1.0
-          ],
+          "Constraints": [-1.0, 1.0],
           "Label": "Temperature",
           "Description": "Positive values warm the image and negative values cool it."
         },
@@ -187,10 +143,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -1.0,
-            1.0
-          ],
+          "Constraints": [-1.0, 1.0],
           "Label": "Tint",
           "Description": "Positive values shift the image toward magenta and negative values toward green."
         },
@@ -199,10 +152,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -180.0,
-            180.0
-          ],
+          "Constraints": [-180.0, 180.0],
           "Label": "Hue Shift",
           "Description": "Turns every color around the color wheel, in degrees."
         },
@@ -211,10 +161,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -1.0,
-            1.0
-          ],
+          "Constraints": [-1.0, 1.0],
           "Label": "Vibrance",
           "Description": "Color strength that mostly affects muted colors and protects vivid ones."
         }
@@ -230,51 +177,30 @@
         {
           "Name": "Lift",
           "Type": "Vector3",
-          "Default": [
-            0.0,
-            0.0,
-            0.0
-          ],
+          "Default": [0.0, 0.0, 0.0],
           "Widget": "Drag",
           "Sensitivity": 0.005,
-          "Constraints": [
-            -0.5,
-            0.5
-          ],
+          "Constraints": [-0.5, 0.5],
           "Label": "Lift",
           "Description": "Red, green, and blue added to the shadows."
         },
         {
           "Name": "Gamma",
           "Type": "Vector3",
-          "Default": [
-            1.0,
-            1.0,
-            1.0
-          ],
+          "Default": [1.0, 1.0, 1.0],
           "Widget": "Drag",
           "Sensitivity": 0.005,
-          "Constraints": [
-            0.2,
-            3.0
-          ],
+          "Constraints": [0.2, 3.0],
           "Label": "Gamma",
           "Description": "Red, green, and blue brightness of the middle tones."
         },
         {
           "Name": "Gain",
           "Type": "Vector3",
-          "Default": [
-            1.0,
-            1.0,
-            1.0
-          ],
+          "Default": [1.0, 1.0, 1.0],
           "Widget": "Drag",
           "Sensitivity": 0.005,
-          "Constraints": [
-            0.0,
-            2.0
-          ],
+          "Constraints": [0.0, 2.0],
           "Label": "Gain",
           "Description": "Red, green, and blue scale of the highlights."
         }
@@ -292,21 +218,14 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            0.0,
-            1.0
-          ],
+          "Constraints": [0.0, 1.0],
           "Label": "Strength",
           "Description": "Strength of the tint. Zero leaves the image unchanged."
         },
         {
           "Name": "ShadowTint",
           "Type": "Vector3",
-          "Default": [
-            0.6,
-            0.8,
-            1.0
-          ],
+          "Default": [0.6, 0.8, 1.0],
           "Widget": "Color",
           "Label": "Shadow Tint",
           "Description": "Color of the dark parts of the image."
@@ -314,11 +233,7 @@
         {
           "Name": "HighlightTint",
           "Type": "Vector3",
-          "Default": [
-            1.0,
-            0.85,
-            0.65
-          ],
+          "Default": [1.0, 0.85, 0.65],
           "Widget": "Color",
           "Label": "Highlight Tint",
           "Description": "Color of the bright parts of the image."
@@ -328,10 +243,7 @@
           "Type": "Float",
           "Default": 0.0,
           "Widget": "Slider",
-          "Constraints": [
-            -1.0,
-            1.0
-          ],
+          "Constraints": [-1.0, 1.0],
           "Label": "Balance",
           "Description": "Positive values give more of the image the highlight tint and negative values the shadow tint."
         }
@@ -357,10 +269,7 @@
           "Type": "Float",
           "Default": 0.04,
           "Widget": "Slider",
-          "Constraints": [
-            0.0,
-            0.5
-          ],
+          "Constraints": [0.0, 0.5],
           "Label": "Bloom Intensity",
           "Description": "Share of the light that is spread out. Small values look natural."
         },
@@ -370,10 +279,7 @@
           "Type": "Float",
           "Default": 0.7,
           "Widget": "Slider",
-          "Constraints": [
-            0.1,
-            0.95
-          ],
+          "Constraints": [0.1, 0.95],
           "Label": "Bloom Spread",
           "Description": "Size of the glow. Higher values favor the wider blur levels."
         }

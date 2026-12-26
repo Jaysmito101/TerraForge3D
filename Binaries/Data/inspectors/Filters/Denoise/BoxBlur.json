@@ -7,11 +7,17 @@
     "Steps": [
       {
         "Shader": "generation/filters/denoise/box_blur/blur",
-        "Uniforms": { "u_Axis": 0, "u_Radius": "Smoothing.Radius" }
+        "Uniforms": {
+          "u_Axis": 0,
+          "u_Radius": "Smoothing.Radius"
+        }
       },
       {
         "Shader": "generation/filters/denoise/box_blur/blur",
-        "Uniforms": { "u_Axis": 1, "u_Radius": "Smoothing.Radius" }
+        "Uniforms": {
+          "u_Axis": 1,
+          "u_Radius": "Smoothing.Radius"
+        }
       }
     ]
   },
@@ -30,12 +36,7 @@
             "Type": "Int",
             "Default": 3,
             "Widget": "Slider",
-            "Constraints": [
-              0,
-              128,
-              0,
-              0
-            ],
+            "Constraints": [0, 128, 0, 0],
             "Description": "The radius of the uniform neighborhood in texels. It is fast and predictable but softer than Gaussian smoothing."
           }
         ]

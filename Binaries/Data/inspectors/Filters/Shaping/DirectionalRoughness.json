@@ -4,7 +4,10 @@
   "Category": "Shaping",
   "Description": "Adds band-limited fractal Perlin detail along the chosen angle, scaled by local uphill slope.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/directional_roughness/directional_roughness",
@@ -33,10 +36,7 @@
             "Type": "Float",
             "Default": 0.0,
             "Widget": "Slider",
-            "Constraints": [
-              -180.0,
-              180.0
-            ],
+            "Constraints": [-180.0, 180.0],
             "Label": "Angle",
             "Description": "Sets the horizontal detail direction; strength is masked by uphill slope alignment."
           },
@@ -45,10 +45,7 @@
             "Type": "Float",
             "Default": 0.3,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Feather",
             "Description": "Softens the fade where the uphill slope turns away from the selected direction."
           }
@@ -66,10 +63,7 @@
             "Type": "Float",
             "Default": 160.0,
             "Widget": "Slider",
-            "Constraints": [
-              64.0,
-              512.0
-            ],
+            "Constraints": [64.0, 512.0],
             "Label": "Detail frequency",
             "Description": "Controls the base feature size in terrain space. Higher map resolutions retain finer octave layers without changing the larger noise features."
           },
@@ -78,10 +72,7 @@
             "Type": "Int",
             "Default": 4,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              6
-            ],
+            "Constraints": [1, 6],
             "Label": "Fine layers",
             "Description": "Adds progressively finer detail layers. Layers too small for the map resolution are automatically faded out."
           },
@@ -90,10 +81,7 @@
             "Type": "Float",
             "Default": 0.15,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              0.5
-            ],
+            "Constraints": [0.0, 0.5],
             "Label": "Detail strength",
             "Description": "Maximum amplitude as a fraction of terrain height range; displacement is capped at 1.25 times local relief at the base frequency."
           }

@@ -10,11 +10,17 @@
         "Steps": [
           {
             "Shader": "generation/filters/denoise/gaussian_smooth/blur",
-            "Uniforms": { "u_Axis": 0, "u_Radius": "Smoothing.Radius" }
+            "Uniforms": {
+              "u_Axis": 0,
+              "u_Radius": "Smoothing.Radius"
+            }
           },
           {
             "Shader": "generation/filters/denoise/gaussian_smooth/blur",
-            "Uniforms": { "u_Axis": 1, "u_Radius": "Smoothing.Radius" }
+            "Uniforms": {
+              "u_Axis": 1,
+              "u_Radius": "Smoothing.Radius"
+            }
           }
         ]
       }
@@ -35,12 +41,7 @@
             "Type": "Int",
             "Default": 3,
             "Widget": "Slider",
-            "Constraints": [
-              0,
-              64,
-              0,
-              0
-            ],
+            "Constraints": [0, 64, 0, 0],
             "Description": "The radius of the Gaussian neighborhood in texels. Larger values produce stronger smoothing."
           },
           {
@@ -48,12 +49,7 @@
             "Type": "Int",
             "Default": 1,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              8,
-              0,
-              0
-            ],
+            "Constraints": [1, 8, 0, 0],
             "Description": "The number of blur rounds applied before the result is merged."
           }
         ]

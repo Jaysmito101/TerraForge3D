@@ -10,7 +10,9 @@
         "Steps": [
           {
             "Shader": "generation/filters/denoise/laplacian_smooth/laplacian",
-            "Uniforms": { "u_Weight": "Smoothing.Weight" }
+            "Uniforms": {
+              "u_Weight": "Smoothing.Weight"
+            }
           }
         ]
       }
@@ -31,12 +33,7 @@
             "Type": "Float",
             "Default": 0.2,
             "Widget": "Slider",
-            "Constraints": [
-              0,
-              1,
-              0,
-              0
-            ],
+            "Constraints": [0, 1, 0, 0],
             "Description": "The per-step relaxation weight. It is capped at 0.25 to keep the four-neighbor update stable."
           },
           {
@@ -44,12 +41,7 @@
             "Type": "Int",
             "Default": 2,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              32,
-              0,
-              0
-            ],
+            "Constraints": [1, 32, 0, 0],
             "Description": "The number of relaxation steps. More steps smooth more but gradually reduce terrain relief."
           }
         ]

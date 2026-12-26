@@ -16,25 +16,15 @@
       "Type": "Int",
       "Default": 0,
       "Widget": "Dropdown",
-      "Options": [
-        "Direction",
-        "Time of day"
-      ],
-      "OptionValues": [
-        0,
-        1
-      ],
+      "Options": ["Direction", "Time of day"],
+      "OptionValues": [0, 1],
       "Label": "Sun Position",
       "Description": "Set the sun with a direction vector or with a time of day."
     },
     {
       "Name": "Direction",
       "Type": "Vector3",
-      "Default": [
-        2.26,
-        -1.4,
-        -0.74
-      ],
+      "Default": [2.26, -1.4, -0.74],
       "Widget": "Drag",
       "Sensitivity": 0.01,
       "Label": "Direction",
@@ -42,9 +32,7 @@
       "Conditions": [
         {
           "Name": "Mode",
-          "Values": [
-            0
-          ]
+          "Values": [0]
         }
       ]
     },
@@ -53,16 +41,11 @@
       "Type": "Float",
       "Default": 16.5,
       "Widget": "Slider",
-      "Constraints": [
-        4.0,
-        20.0
-      ],
+      "Constraints": [4.0, 20.0],
       "Conditions": [
         {
           "Name": "Mode",
-          "Values": [
-            1
-          ]
+          "Values": [1]
         }
       ],
       "Label": "Time of Day",
@@ -73,16 +56,11 @@
       "Type": "Float",
       "Default": 0.0,
       "Widget": "Slider",
-      "Constraints": [
-        -180.0,
-        180.0
-      ],
+      "Constraints": [-180.0, 180.0],
       "Conditions": [
         {
           "Name": "Mode",
-          "Values": [
-            1
-          ]
+          "Values": [1]
         }
       ],
       "Label": "Heading",
@@ -91,11 +69,7 @@
     {
       "Name": "Color",
       "Type": "Vector3",
-      "Default": [
-        1.0,
-        0.97,
-        0.92
-      ],
+      "Default": [1.0, 0.97, 0.92],
       "Widget": "Color",
       "Label": "Color",
       "Description": "Color of the primary directional light."
@@ -106,10 +80,7 @@
       "Default": 2.6,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        100.0
-      ],
+      "Constraints": [0.0, 100.0],
       "Label": "Intensity",
       "Description": "Strength of the primary directional light."
     },
@@ -118,10 +89,7 @@
       "Type": "Float",
       "Default": 1.6,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        12.0
-      ],
+      "Constraints": [0.0, 12.0],
       "Label": "Sun Size",
       "Description": "Apparent size of the sun in degrees. Larger values soften shadows with distance. The real sun is about 0.5, and zero gives hard shadows."
     }

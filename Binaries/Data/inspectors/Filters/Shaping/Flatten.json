@@ -4,7 +4,11 @@
   "Category": "Shaping",
   "Description": "Flattens terrain toward a histogram-selected, normalized, absolute, or local-neighborhood level.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true, "RequestedPercentileParameter": "Level.Target" },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": true,
+      "RequestedPercentileParameter": "Level.Target"
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/flatten/flatten",
@@ -32,12 +36,7 @@
             "Type": "Int",
             "Default": 0,
             "Widget": "Dropdown",
-            "Options": [
-              "Histogram percentile",
-              "Normalized range",
-              "Absolute height",
-              "Local neighborhood"
-            ],
+            "Options": ["Histogram percentile", "Normalized range", "Absolute height", "Local neighborhood"],
             "Label": "Target mode",
             "Description": "Selects whether Target is a histogram percentile, normalized level, absolute height, or a local neighborhood average."
           },
@@ -47,10 +46,7 @@
             "Default": 0.5,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              -100.0,
-              100.0
-            ],
+            "Constraints": [-100.0, 100.0],
             "Label": "Target",
             "Description": "Flattening level. In Histogram percentile mode, 0.5 is the median from the GPU histogram; in Normalized range mode it is a 0-1 position."
           },
@@ -59,10 +55,7 @@
             "Type": "Int",
             "Default": 4,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              16
-            ],
+            "Constraints": [1, 16],
             "Label": "Local radius",
             "Description": "Neighborhood radius used by Local neighborhood mode and Local blend."
           },
@@ -71,10 +64,7 @@
             "Type": "Float",
             "Default": 0.0,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Local blend",
             "Description": "Blends the selected target with the surrounding neighborhood average."
           }

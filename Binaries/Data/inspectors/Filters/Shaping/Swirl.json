@@ -29,16 +29,10 @@
           {
             "Name": "Center",
             "Type": "Vector2",
-            "Default": [
-              0.5,
-              0.5
-            ],
+            "Default": [0.5, 0.5],
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Center",
             "Description": "Normalized center of the circular twist."
           },
@@ -48,10 +42,7 @@
             "Default": 0.5,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              -4.0,
-              4.0
-            ],
+            "Constraints": [-4.0, 4.0],
             "Label": "Turns",
             "Description": "Number of full rotations applied at the center of the warp.",
             "Tooltip": "Positive and negative values twist in opposite directions."
@@ -61,10 +52,7 @@
             "Type": "Float",
             "Default": 0.75,
             "Widget": "Slider",
-            "Constraints": [
-              0.01,
-              2.0
-            ],
+            "Constraints": [0.01, 2.0],
             "Label": "Radius",
             "Description": "Normalized radius over which the twist fades to zero."
           },
@@ -73,10 +61,7 @@
             "Type": "Float",
             "Default": 1.5,
             "Widget": "Slider",
-            "Constraints": [
-              0.1,
-              4.0
-            ],
+            "Constraints": [0.1, 4.0],
             "Label": "Falloff",
             "Description": "Controls how tightly the rotation is concentrated around the center."
           }

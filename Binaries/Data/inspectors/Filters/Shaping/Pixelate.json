@@ -4,11 +4,17 @@
   "Category": "Shaping",
   "Description": "Quantizes terrain height into broad, stable levels to create stepped terrain and terraces.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/pixelate/pixelate",
-        "Uniforms": { "u_Steps": "Terraces.Steps", "u_Offset": "Terraces.Offset" }
+        "Uniforms": {
+          "u_Steps": "Terraces.Steps",
+          "u_Offset": "Terraces.Offset"
+        }
       }
     ]
   },
@@ -27,10 +33,7 @@
             "Type": "Int",
             "Default": 12,
             "Widget": "Slider",
-            "Constraints": [
-              2,
-              128
-            ],
+            "Constraints": [2, 128],
             "Label": "Height steps",
             "Description": "Number of quantized levels across the current field range."
           },
@@ -40,10 +43,7 @@
             "Default": 0.0,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              -0.5,
-              0.5
-            ],
+            "Constraints": [-0.5, 0.5],
             "Label": "Step offset",
             "Description": "Shifts terrace boundaries as a fraction of the normalized field range.",
             "Tooltip": "Use a small offset to move the terrace breaks without changing the number of levels."

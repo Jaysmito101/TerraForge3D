@@ -56,12 +56,7 @@
           "Default": 0.41,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -4,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [-4, 4, 0, 0],
           "Label": "Strength",
           "Description": "Scales the final signed height produced by the noise field. Positive values preserve the normal shape; negative values invert it.",
           "Tooltip": "Overall amplitude and sign of the generated terrain."
@@ -72,12 +67,7 @@
           "Default": 1,
           "Widget": "Drag",
           "Sensitivity": 0.001,
-          "Constraints": [
-            0.001,
-            16,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 16, 0, 0],
           "Label": "Scale",
           "Description": "Scales the sampling coordinates before evaluating noise, changing the size of the terrain features.",
           "Tooltip": "Higher values produce smaller, more frequent features; lower values produce broader features."
@@ -114,12 +104,7 @@
           "Type": "Int",
           "Default": 1,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            6,
-            0,
-            0
-          ],
+          "Constraints": [0, 6, 0, 0],
           "Label": "Levels",
           "Description": "Controls how many recursive coordinate-warping noise levels are applied before the final sample.",
           "Tooltip": "More levels add complex detail and increase the generator's cost."
@@ -145,11 +130,7 @@
         {
           "Name": "Offset",
           "Type": "Vector3",
-          "Default": [
-            0,
-            0,
-            0
-          ],
+          "Default": [0, 0, 0],
           "Widget": "Drag",
           "Sensitivity": 0.01,
           "Label": "Offset",

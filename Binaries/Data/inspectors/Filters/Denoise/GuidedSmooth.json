@@ -4,14 +4,20 @@
   "Category": "Denoise",
   "Description": "Uses a local linear model to smooth flat detail while retaining terrain edges.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": true
+    },
     "Steps": [
       {
         "Repeat": "Smoothing.Iterations",
         "Steps": [
           {
             "Shader": "generation/filters/denoise/guided_smooth/guided",
-            "Uniforms": { "u_Radius": "Smoothing.Radius", "u_Epsilon": "Smoothing.Epsilon" }
+            "Uniforms": {
+              "u_Radius": "Smoothing.Radius",
+              "u_Epsilon": "Smoothing.Epsilon"
+            }
           }
         ]
       }
@@ -32,12 +38,7 @@
             "Type": "Int",
             "Default": 3,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              24,
-              0,
-              0
-            ],
+            "Constraints": [1, 24, 0, 0],
             "Description": "The local model radius in texels. Larger windows remove broader detail but cost more GPU work."
           },
           {
@@ -45,12 +46,7 @@
             "Type": "Float",
             "Default": 0.002,
             "Widget": "Slider",
-            "Constraints": [
-              0.0001,
-              0.25,
-              0,
-              0
-            ],
+            "Constraints": [0.0001, 0.25, 0, 0],
             "Description": "Regularizes the local linear model. Larger values smooth more aggressively across low-contrast features."
           },
           {
@@ -58,12 +54,7 @@
             "Type": "Int",
             "Default": 1,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              4,
-              0,
-              0
-            ],
+            "Constraints": [1, 4, 0, 0],
             "Description": "Repeats the guided operation. One pass is normally enough for terrain cleanup."
           }
         ]

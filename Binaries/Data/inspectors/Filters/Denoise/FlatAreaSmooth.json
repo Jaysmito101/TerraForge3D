@@ -4,7 +4,10 @@
   "Category": "Denoise",
   "Description": "Applies bilateral smoothing mainly to low-slope areas while protecting ridges and cliffs.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": true },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": true
+    },
     "Steps": [
       {
         "Shader": "generation/filters/denoise/flat_area_smooth/bilateral_flat",
@@ -32,12 +35,7 @@
             "Type": "Int",
             "Default": 3,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              24,
-              0,
-              0
-            ],
+            "Constraints": [1, 24, 0, 0],
             "Description": "The bilateral neighborhood radius in texels. Larger values clean broader plains but cost more GPU work."
           },
           {
@@ -45,12 +43,7 @@
             "Type": "Float",
             "Default": 0.04,
             "Widget": "Slider",
-            "Constraints": [
-              0.001,
-              1,
-              0,
-              0
-            ],
+            "Constraints": [0.001, 1, 0, 0],
             "Description": "The allowed height difference for neighboring samples. Lower values protect sharper transitions."
           },
           {
@@ -58,12 +51,7 @@
             "Type": "Float",
             "Default": 0.08,
             "Widget": "Slider",
-            "Constraints": [
-              0,
-              1,
-              0,
-              0
-            ],
+            "Constraints": [0, 1, 0, 0],
             "Description": "Full smoothing is allowed below this local slope. Increase it when gentle hills should also be cleaned."
           },
           {
@@ -71,12 +59,7 @@
             "Type": "Float",
             "Default": 0.08,
             "Widget": "Slider",
-            "Constraints": [
-              0.001,
-              0.5,
-              0,
-              0
-            ],
+            "Constraints": [0.001, 0.5, 0, 0],
             "Description": "Soft transition from full flat-area smoothing to no smoothing near slopes and ridges."
           }
         ]

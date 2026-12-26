@@ -14,10 +14,7 @@
     },
     {
       "Name": "EdgeSoftness",
-      "Constraints": [
-        0,
-        300
-      ]
+      "Constraints": [0, 300]
     }
   ],
   "CustomData": {

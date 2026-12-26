@@ -17,10 +17,7 @@
       "Type": "Float",
       "Default": 0.6,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Crease Darkening",
       "Description": "How much creases and gullies are darkened."
     },
@@ -29,10 +26,7 @@
       "Type": "Float",
       "Default": 0.4,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Ridge Brightening",
       "Description": "How much ridges and crests are lightened."
     },
@@ -42,10 +36,7 @@
       "Type": "Float",
       "Default": 1.0,
       "Widget": "Slider",
-      "Constraints": [
-        0.5,
-        6.0
-      ],
+      "Constraints": [0.5, 6.0],
       "Label": "Relief Scale",
       "Description": "Size of the relief that is accented. Low values pick out fine detail, and high values pick out larger landforms."
     }

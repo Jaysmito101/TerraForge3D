@@ -9,10 +9,7 @@
       "Default": 0.07,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        0.0
-      ],
+      "Constraints": [0.0, 0.0],
       "Label": "Sea Level",
       "Description": "Vertical water level in terrain field units."
     }

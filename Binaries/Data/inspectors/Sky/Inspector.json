@@ -2,15 +2,7 @@
   "Description": "Controls the backdrop, sky, haze, clouds, and the generated environment lighting maps.",
   "ShowResetButton": false,
   "WidgetOrder": [
-    "Backdrop",
-    "StudioColor",
-    "SkyMode",
-    "RenderSky",
-    "BackgroundBrightness",
-    "LoadSkyMap",
-    "ReloadShaders",
-    "SkyboxSize",
-    "IrradianceMapSize"
+    "Backdrop", "StudioColor", "SkyMode", "RenderSky", "BackgroundBrightness", "LoadSkyMap", "ReloadShaders", "SkyboxSize", "IrradianceMapSize"
   ],
   "Schema": {
     "properties": {

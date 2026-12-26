@@ -4,8 +4,13 @@
   "Category": "Shaping",
   "Description": "Sharpens high terrain into narrower, ridge-like peaks while preserving each peak's maximum height.",
   "Runtime": {
-    "Defaults": { "MergeMode": "Override" },
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Defaults": {
+      "MergeMode": "Override"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/ridged/ridged",
@@ -35,10 +40,7 @@
             "Type": "Float",
             "Default": 0.5,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              0.95
-            ],
+            "Constraints": [0.0, 0.95],
             "Label": "Peak threshold",
             "Description": "Normalized height above which terrain is sharpened. Lower terrain is unchanged."
           },
@@ -47,10 +49,7 @@
             "Type": "Float",
             "Default": 2.0,
             "Widget": "Slider",
-            "Constraints": [
-              1.0,
-              8.0
-            ],
+            "Constraints": [1.0, 8.0],
             "Label": "Ridge sharpness",
             "Description": "Higher values compress more of each peak's shoulders while preserving its top. A value of 1 leaves the terrain unchanged."
           },
@@ -59,10 +58,7 @@
             "Type": "Float",
             "Default": 0.08,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              0.5
-            ],
+            "Constraints": [0.0, 0.5],
             "Label": "Feather",
             "Description": "Blends peak shaping in gradually above the threshold. Zero uses a crisp threshold."
           }
@@ -81,10 +77,7 @@
             "Default": 4.0,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              0.1,
-              64.0
-            ],
+            "Constraints": [0.1, 64.0],
             "Label": "Detail scale",
             "Description": "Sets the size of the first ridge octave. Higher values create finer detail."
           },
@@ -93,10 +86,7 @@
             "Type": "Int",
             "Default": 8,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              8
-            ],
+            "Constraints": [1, 8],
             "Label": "Octaves",
             "Description": "Number of detail layers. Each octave adds finer detail when the terrain resolution can represent it."
           },
@@ -105,10 +95,7 @@
             "Type": "Float",
             "Default": 0.8,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Detail strength",
             "Description": "Controls how strongly octave detail changes the peak shoulders."
           }

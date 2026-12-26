@@ -1,15 +1,7 @@
 {
   "Values": {
-    "Terrain.TerrainMaterial.BaseColor": [
-      0.58,
-      0.565,
-      0.54
-    ],
-    "Terrain.TerrainMaterial.SideColor": [
-      0.13,
-      0.15,
-      0.21
-    ],
+    "Terrain.TerrainMaterial.BaseColor": [0.58, 0.565, 0.54],
+    "Terrain.TerrainMaterial.SideColor": [0.13, 0.15, 0.21],
     "Terrain.TerrainMaterial.Roughness": 0.78,
     "Terrain.TerrainMaterial.Specular": 0.45,
     "Terrain.TerrainCavity.CreaseDarkening": 0.6,
@@ -17,24 +9,12 @@
     "Lights.UseSkyLight": true,
     "Lights.SkyLightIntensity": 0.24,
     "Lights.Sun.Mode": 0,
-    "Lights.Sun.Direction": [
-      2.26,
-      -1.4,
-      -0.74
-    ],
-    "Lights.Sun.Color": [
-      1.0,
-      0.97,
-      0.92
-    ],
+    "Lights.Sun.Direction": [2.26, -1.4, -0.74],
+    "Lights.Sun.Color": [1.0, 0.97, 0.92],
     "Lights.Sun.Intensity": 2.6,
     "Lights.Sun.AngularSize": 1.6,
     "Sky.Backdrop": 0,
-    "Sky.StudioColor": [
-      0.018,
-      0.026,
-      0.062
-    ],
+    "Sky.StudioColor": [0.018, 0.026, 0.062],
     "Sky.SkyMode": 1,
     "Sky.Haze.Enabled": true,
     "Sky.Haze.HazeDensity": 0.1,
@@ -68,32 +48,12 @@
     "Image.Color.Tint": 0.0,
     "Image.Color.HueShift": 0.0,
     "Image.Color.Vibrance": 0.0,
-    "Image.ColorBalance.Lift": [
-      0.0,
-      0.0,
-      0.0
-    ],
-    "Image.ColorBalance.Gamma": [
-      1.0,
-      1.0,
-      1.0
-    ],
-    "Image.ColorBalance.Gain": [
-      1.0,
-      1.0,
-      1.0
-    ],
+    "Image.ColorBalance.Lift": [0.0, 0.0, 0.0],
+    "Image.ColorBalance.Gamma": [1.0, 1.0, 1.0],
+    "Image.ColorBalance.Gain": [1.0, 1.0, 1.0],
     "Image.SplitToning.SplitStrength": 0.0,
-    "Image.SplitToning.ShadowTint": [
-      0.6,
-      0.8,
-      1.0
-    ],
-    "Image.SplitToning.HighlightTint": [
-      1.0,
-      0.85,
-      0.65
-    ],
+    "Image.SplitToning.ShadowTint": [0.6, 0.8, 1.0],
+    "Image.SplitToning.HighlightTint": [1.0, 0.85, 0.65],
     "Image.SplitToning.SplitBalance": 0.0,
     "Image.Bloom.Enabled": true,
     "Image.Bloom.Intensity": 0.04,

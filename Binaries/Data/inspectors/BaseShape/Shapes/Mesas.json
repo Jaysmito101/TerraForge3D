@@ -50,12 +50,7 @@
           "Default": 0.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Scales the overall height amplitude of the generated shape.",
           "Tooltip": "Adjust the overall strength of this base shape."
         },
@@ -65,12 +60,7 @@
           "Default": 2,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0.001,
-            16,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 16, 0, 0],
           "Description": "Controls the scale of the coordinate space used by the shape.",
           "Tooltip": "Higher values generally create smaller, more frequent features."
         },
@@ -80,12 +70,7 @@
           "Type": "Float",
           "Default": 0.55,
           "Widget": "Slider",
-          "Constraints": [
-            0.05,
-            0.95,
-            0,
-            0
-          ],
+          "Constraints": [0.05, 0.95, 0, 0],
           "Description": "Controls the width of the flat plateau region.",
           "Tooltip": "Increase plateau width for larger flat tops."
         },
@@ -95,12 +80,7 @@
           "Type": "Float",
           "Default": 0.35,
           "Widget": "Slider",
-          "Constraints": [
-            0.001,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 1, 0, 0],
           "Description": "Controls the edge softness value used by the Mesas base shape.",
           "Tooltip": "Adjust edge softness to change the generated terrain."
         },
@@ -109,12 +89,7 @@
           "Type": "Float",
           "Default": 0.3,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls how strongly erosion-like variation breaks up the plateau.",
           "Tooltip": "Increase erosion for more worn and irregular mesa surfaces."
         }
@@ -147,18 +122,10 @@
         {
           "Name": "Offset",
           "Type": "Vector2",
-          "Default": [
-            0,
-            0
-          ],
+          "Default": [0, 0],
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -8,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [-8, 8, 0, 0],
           "Description": "Translates the sampling coordinates without changing the shape's scale.",
           "Tooltip": "Use the offset to move through the procedural field."
         },
@@ -167,12 +134,7 @@
           "Type": "Float",
           "Default": 0,
           "Widget": "Slider",
-          "Constraints": [
-            -180,
-            180,
-            0,
-            0
-          ],
+          "Constraints": [-180, 180, 0, 0],
           "Description": "Rotates the shape's sampling coordinates around the terrain center.",
           "Tooltip": "Use rotation to change the direction of directional features."
         }

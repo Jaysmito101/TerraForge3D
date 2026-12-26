@@ -8,29 +8,9 @@
     {
       "Name": "OctaveStrengths",
       "Type": "FloatArray",
-      "Default": [
-        0,
-        0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1
-      ],
+      "Default": [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       "Widget": "Octaves",
-      "Constraints": [
-        0,
-        1
-      ],
+      "Constraints": [0, 1],
       "ShaderUniform": "u_NoiseOctaveStrengths",
       "Label": "Octave Strengths",
       "Description": "Controls the contribution of each individual noise layer."

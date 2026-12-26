@@ -20,10 +20,7 @@
       "Type": "Float",
       "Default": 0.5,
       "Widget": "Slider",
-      "Constraints": [
-        0,
-        1
-      ],
+      "Constraints": [0, 1],
       "Label": "Influence",
       "Description": "Controls how strongly this generator contributes to the final biome output.",
       "Tooltip": "Set to zero to temporarily disable the contribution without changing its settings."
@@ -33,13 +30,7 @@
       "Type": "Int",
       "Default": 0,
       "Widget": "Dropdown",
-      "Options": [
-        "Add",
-        "Multiply",
-        "Add & Multiply",
-        "Set",
-        "None"
-      ],
+      "Options": ["Add", "Multiply", "Add & Multiply", "Set", "None"],
       "Label": "Mix Method",
       "Description": "Selects how the generated noise is blended with the source field."
     },

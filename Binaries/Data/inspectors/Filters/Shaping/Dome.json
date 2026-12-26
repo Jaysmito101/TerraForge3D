@@ -4,11 +4,16 @@
   "Category": "Shaping",
   "Description": "Applies a smooth Gaussian bell centered on the square region, preserving the center and attenuating terrain toward the edges.",
   "Runtime": {
-    "Defaults": { "MergeMode": "Multiply" },
+    "Defaults": {
+      "MergeMode": "Multiply"
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/dome/dome",
-        "Uniforms": { "u_CoreStrength": "Shape.CoreStrength", "u_Curvature": "Shape.Curvature" }
+        "Uniforms": {
+          "u_CoreStrength": "Shape.CoreStrength",
+          "u_Curvature": "Shape.Curvature"
+        }
       }
     ]
   },
@@ -27,10 +32,7 @@
             "Type": "Float",
             "Default": 1.0,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              2.0
-            ],
+            "Constraints": [0.0, 2.0],
             "Label": "Core strength",
             "Description": "Sets the maximum dome value at the center of the square region.",
             "Tooltip": "With Multiply merge, 1.0 preserves the center and lower values attenuate it as well as the edges."
@@ -40,10 +42,7 @@
             "Type": "Float",
             "Default": 4.3,
             "Widget": "Slider",
-            "Constraints": [
-              0.1,
-              16.0
-            ],
+            "Constraints": [0.1, 16.0],
             "Label": "Curvature",
             "Description": "Controls how quickly the Gaussian dome falls from the center toward the square boundary.",
             "Tooltip": "Higher values keep the core tighter and produce stronger edge attenuation."

@@ -50,12 +50,7 @@
           "Default": 0.6,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Scales the overall height amplitude of the generated shape.",
           "Tooltip": "Adjust the overall strength of this base shape."
         },
@@ -65,12 +60,7 @@
           "Default": 1,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0.001,
-            16,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 16, 0, 0],
           "Description": "Controls the scale of the coordinate space used by the shape.",
           "Tooltip": "Higher values generally create smaller, more frequent features."
         },
@@ -80,12 +70,7 @@
           "Type": "Float",
           "Default": 0.386,
           "Widget": "Slider",
-          "Constraints": [
-            0.01,
-            0.9,
-            0,
-            0
-          ],
+          "Constraints": [0.01, 0.9, 0, 0],
           "Description": "Controls the width of the main canyon bands.",
           "Tooltip": "Increase width for broader canyon regions."
         },
@@ -94,12 +79,7 @@
           "Type": "Float",
           "Default": 0.858,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls how deeply the generated feature cuts into the terrain.",
           "Tooltip": "Increase depth for a stronger depression or relief."
         },
@@ -108,12 +88,7 @@
           "Type": "Float",
           "Default": 1,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls how much the main feature meanders or bends.",
           "Tooltip": "Increase waviness for more winding feature paths."
         }
@@ -131,12 +106,7 @@
           "Type": "Int",
           "Default": 8,
           "Widget": "Slider",
-          "Constraints": [
-            1,
-            16,
-            0,
-            0
-          ],
+          "Constraints": [1, 16, 0, 0],
           "Description": "Controls how many noise octaves contribute to the shape.",
           "Tooltip": "More octaves add finer detail and increase generation cost."
         },
@@ -160,18 +130,10 @@
         {
           "Name": "Offset",
           "Type": "Vector2",
-          "Default": [
-            0,
-            0
-          ],
+          "Default": [0, 0],
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -8,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [-8, 8, 0, 0],
           "Description": "Translates the sampling coordinates without changing the shape's scale.",
           "Tooltip": "Use the offset to move through the procedural field."
         },
@@ -180,12 +142,7 @@
           "Type": "Float",
           "Default": 0,
           "Widget": "Slider",
-          "Constraints": [
-            -180,
-            180,
-            0,
-            0
-          ],
+          "Constraints": [-180, 180, 0, 0],
           "Description": "Rotates the shape's sampling coordinates around the terrain center.",
           "Tooltip": "Use rotation to change the direction of directional features."
         }

@@ -4,11 +4,17 @@
   "Category": "Shaping",
   "Description": "Applies a power curve followed by smoothstep, with an optional absolute-value step and no upward value overshoot.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/smoothen/smoothen",
-        "Uniforms": { "u_Exponent": "Smoothing.Smoothing", "u_Abs": "Smoothing.Abs" }
+        "Uniforms": {
+          "u_Exponent": "Smoothing.Smoothing",
+          "u_Abs": "Smoothing.Abs"
+        }
       }
     ]
   },
@@ -27,10 +33,7 @@
             "Type": "Float",
             "Default": 2,
             "Widget": "Slider",
-            "Constraints": [
-              1.0,
-              4.0
-            ],
+            "Constraints": [1.0, 4.0],
             "Label": "Exponent",
             "Description": "Power applied to each input value before smoothstep.",
             "Tooltip": "Values above 1 push values in the 0-1 range toward zero. The final result never exceeds the processed input."

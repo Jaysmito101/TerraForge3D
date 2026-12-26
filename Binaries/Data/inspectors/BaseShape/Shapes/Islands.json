@@ -22,10 +22,7 @@
         {
           "Name": "NoiseOctaves",
           "Default": 5,
-          "Constraints": [
-            1,
-            16
-          ],
+          "Constraints": [1, 16],
           "Visible": false
         },
         {
@@ -73,10 +70,7 @@
           "Type": "Int",
           "Default": 0,
           "Widget": "Dropdown",
-          "Options": [
-            "Single",
-            "Archipelago"
-          ],
+          "Options": ["Single", "Archipelago"],
           "Description": "Selects one central island or a scattered group of islands.",
           "Tooltip": "Beach Coverage sets the size of the island, or how much of the tile an archipelago fills."
         },
@@ -85,12 +79,7 @@
           "Type": "Int",
           "Default": 5,
           "Widget": "Slider",
-          "Constraints": [
-            1,
-            16,
-            0,
-            0
-          ],
+          "Constraints": [1, 16, 0, 0],
           "Description": "Controls the number of noise octaves used for the terrain foundation.",
           "Tooltip": "More octaves add finer terrain detail and increase generation cost."
         },
@@ -101,12 +90,7 @@
           "Default": 8,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0.01,
-            32,
-            0,
-            0
-          ],
+          "Constraints": [0.01, 32, 0, 0],
           "Description": "Controls the scale of the terrain foundation noise.",
           "Tooltip": "Increase it for smaller terrain features."
         },
@@ -116,12 +100,7 @@
           "Type": "Float",
           "Default": 0.5,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            0.95,
-            0,
-            0
-          ],
+          "Constraints": [0, 0.95, 0, 0],
           "Description": "Controls how much high-frequency terrain detail is retained.",
           "Tooltip": "Higher values preserve more detail in later octaves."
         },
@@ -131,12 +110,7 @@
           "Type": "Float",
           "Default": 2,
           "Widget": "Slider",
-          "Constraints": [
-            1,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [1, 2, 0, 0],
           "Description": "Controls the frequency spacing between terrain noise octaves.",
           "Tooltip": "Higher values spread successive detail frequencies farther apart."
         },
@@ -147,12 +121,7 @@
           "Default": 0.98,
           "Widget": "Slider",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0.05,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [0.05, 2, 0, 0],
           "Description": "Controls how much of the low terrain is treated as beach.",
           "Tooltip": "Increase it to expand the beach region."
         },
@@ -163,12 +132,7 @@
           "Default": 0.887,
           "Widget": "Slider",
           "Sensitivity": 0.001,
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls the slope response of the beach transition.",
           "Tooltip": "Adjust it to control where the beach fades into land."
         },
@@ -179,12 +143,7 @@
           "Default": 0.05,
           "Widget": "Drag",
           "Sensitivity": 0.001,
-          "Constraints": [
-            -2,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [-2, 2, 0, 0],
           "Tooltip": "Use positive values to raise the band and negative values to carve it.",
           "Description": "Controls the vertical contribution of the beach band."
         },
@@ -195,12 +154,7 @@
           "Default": 0.8,
           "Widget": "Slider",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls how much terrain is assigned to the forest band.",
           "Tooltip": "Increase it to expand the forest region."
         },
@@ -211,12 +165,7 @@
           "Default": 0.887,
           "Widget": "Slider",
           "Sensitivity": 0.001,
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls the slope response of the forest transition.",
           "Tooltip": "Adjust it to control the forest band's boundary."
         },
@@ -227,12 +176,7 @@
           "Default": 0.07,
           "Widget": "Drag",
           "Sensitivity": 0.001,
-          "Constraints": [
-            0,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [0, 2, 0, 0],
           "Description": "Controls the vertical contribution of the forest band.",
           "Tooltip": "Increase it to make the forest region more pronounced."
         },
@@ -243,12 +187,7 @@
           "Default": 0.887,
           "Widget": "Slider",
           "Sensitivity": 0.001,
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls how much terrain is assigned to the mountain band.",
           "Tooltip": "Increase it to expand the mountain region."
         },
@@ -259,12 +198,7 @@
           "Default": 0.36,
           "Widget": "Drag",
           "Sensitivity": 0.001,
-          "Constraints": [
-            -2,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [-2, 2, 0, 0],
           "Tooltip": "Use negative values to carve the mountain band downward.",
           "Description": "Controls the vertical contribution of the mountain band."
         }
@@ -282,30 +216,17 @@
           "Type": "Float",
           "Default": 0,
           "Widget": "Slider",
-          "Constraints": [
-            -180,
-            180,
-            0,
-            0
-          ],
+          "Constraints": [-180, 180, 0, 0],
           "Description": "Rotates the shape's sampling coordinates around the terrain center.",
           "Tooltip": "Use rotation to change the direction of directional features."
         },
         {
           "Name": "Offset",
           "Type": "Vector2",
-          "Default": [
-            0,
-            0
-          ],
+          "Default": [0, 0],
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -8,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [-8, 8, 0, 0],
           "Description": "Translates the sampling coordinates without changing the shape's scale.",
           "Tooltip": "Use the offset to move through the procedural field."
         }

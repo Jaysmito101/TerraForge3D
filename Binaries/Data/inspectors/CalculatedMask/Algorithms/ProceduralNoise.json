@@ -32,14 +32,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0.35,
-        0.65
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0.35, 0.65],
+      "Constraints": [0, 1],
       "Label": "Noise range",
       "Description": "Normalized noise range to include."
     }

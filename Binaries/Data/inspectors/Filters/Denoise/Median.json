@@ -8,7 +8,12 @@
       {
         "Repeat": "Settings.Iterations",
         "Steps": [
-          { "Shader": "generation/filters/denoise/median/median", "Uniforms": { "u_Radius": "Settings.Radius" } }
+          {
+            "Shader": "generation/filters/denoise/median/median",
+            "Uniforms": {
+              "u_Radius": "Settings.Radius"
+            }
+          }
         ]
       }
     ]
@@ -28,12 +33,7 @@
             "Type": "Int",
             "Default": 1,
             "Widget": "Slider",
-            "Constraints": [
-              0,
-              16,
-              0,
-              0
-            ],
+            "Constraints": [0, 16, 0, 0],
             "Description": "The square neighborhood radius. Median filtering removes isolated outliers without averaging across cliffs."
           },
           {
@@ -41,12 +41,7 @@
             "Type": "Int",
             "Default": 1,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              4,
-              0,
-              0
-            ],
+            "Constraints": [1, 4, 0, 0],
             "Description": "Repeats the median operation to remove larger speckle clusters. Keep this low to preserve small landforms."
           }
         ]

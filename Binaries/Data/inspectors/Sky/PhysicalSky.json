@@ -8,10 +8,7 @@
       "Type": "Float",
       "Default": 1.5,
       "Widget": "Slider",
-      "Constraints": [
-        0.2,
-        10.0
-      ],
+      "Constraints": [0.2, 10.0],
       "Label": "Turbidity",
       "Description": "Amount of dust and moisture in the air. High values whiten the horizon and widen the glow around the sun."
     }

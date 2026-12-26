@@ -20,22 +20,14 @@
           "Type": "Float",
           "Default": 0.13,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls the amount of noise mixed into the shape.",
           "Tooltip": "Increase noise to add more irregular variation."
         },
         {
           "Name": "NoiseFrequency",
           "Default": 0.15,
-          "Constraints": [
-            0.001,
-            8
-          ]
+          "Constraints": [0.001, 8]
         },
         {
           "Name": "NoiseLacunarity",
@@ -68,12 +60,7 @@
           "Default": 0.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -4,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [-4, 4, 0, 0],
           "Description": "Scales the overall height amplitude of the generated shape.",
           "Tooltip": "Adjust the overall strength of this base shape."
         },
@@ -82,12 +69,7 @@
           "Type": "Float",
           "Default": 0.55,
           "Widget": "Slider",
-          "Constraints": [
-            0.001,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 1, 0, 0],
           "Description": "Controls the thickness of the generated band or wall.",
           "Tooltip": "Increase thickness to widen the feature."
         }
@@ -105,12 +87,7 @@
           "Type": "Float",
           "Default": 0.23,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls the amount of procedural warping applied to the shape.",
           "Tooltip": "Increase distortion for a less regular silhouette."
         },
@@ -121,12 +98,7 @@
           "Label": "Distortion Scale",
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0.001,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 8, 0, 0],
           "Description": "Controls the size of the distortion pattern.",
           "Tooltip": "Higher values generally create finer distortion."
         }
@@ -144,12 +116,7 @@
           "Type": "Float",
           "Default": 0,
           "Widget": "Slider",
-          "Constraints": [
-            -180,
-            180,
-            0,
-            0
-          ],
+          "Constraints": [-180, 180, 0, 0],
           "Description": "Rotates the shape's sampling coordinates around the terrain center.",
           "Tooltip": "Use rotation to change the direction of directional features."
         },
@@ -159,12 +126,7 @@
           "Default": 0.65,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -2,
-            2,
-            0,
-            0
-          ],
+          "Constraints": [-2, 2, 0, 0],
           "Description": "Controls the normalized location of the primary feature.",
           "Tooltip": "Move the feature within the terrain using its normalized coordinates."
         }

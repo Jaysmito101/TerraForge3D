@@ -13,12 +13,7 @@
           "Type": "Int",
           "Default": 0,
           "Widget": "Dropdown",
-          "Options": [
-            "Flat",
-            "Dome",
-            "Slope",
-            "Sine Wave"
-          ],
+          "Options": ["Flat", "Dome", "Slope", "Sine Wave"],
           "Description": "Selects the basic profile used by the flat-shape generator.",
           "Tooltip": "Choose a different sub-style to change the overall form."
         },
@@ -27,20 +22,13 @@
           "Type": "Int",
           "Default": 0,
           "Widget": "Dropdown",
-          "Options": [
-            "X",
-            "Y",
-            "X + Y",
-            "X * Y"
-          ],
+          "Options": ["X", "Y", "X + Y", "X * Y"],
           "Description": "Selects the coordinate combination used by the sine-wave sub-style.",
           "Tooltip": "Choose the direction or combination of wave axes.",
           "Conditions": [
             {
               "Name": "SubStyle",
-              "Values": [
-                3
-              ]
+              "Values": [3]
             }
           ]
         },
@@ -50,20 +38,13 @@
           "Default": 1,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -64,
-            64,
-            0,
-            0
-          ],
+          "Constraints": [-64, 64, 0, 0],
           "Description": "Controls the frequency of the selected wave pattern.",
           "Tooltip": "Increase frequency for more bands across the terrain.",
           "Conditions": [
             {
               "Name": "SubStyle",
-              "Values": [
-                3
-              ]
+              "Values": [3]
             }
           ]
         },
@@ -73,12 +54,7 @@
           "Default": 1,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -4,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [-4, 4, 0, 0],
           "Description": "Controls the vertical height of the generated feature.",
           "Tooltip": "Adjust the feature's elevation contribution."
         },
@@ -88,20 +64,13 @@
           "Default": 0.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0.01,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0.01, 4, 0, 0],
           "Description": "Controls the size of the primary radial feature.",
           "Tooltip": "Increase radius to affect a larger area.",
           "Conditions": [
             {
               "Name": "SubStyle",
-              "Values": [
-                1
-              ]
+              "Values": [1]
             }
           ]
         }
@@ -119,30 +88,17 @@
           "Type": "Float",
           "Default": 0,
           "Widget": "Slider",
-          "Constraints": [
-            -180,
-            180,
-            0,
-            0
-          ],
+          "Constraints": [-180, 180, 0, 0],
           "Description": "Rotates the shape's sampling coordinates around the terrain center.",
           "Tooltip": "Use rotation to change the direction of directional features."
         },
         {
           "Name": "Offset",
           "Type": "Vector2",
-          "Default": [
-            0,
-            0
-          ],
+          "Default": [0, 0],
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -8,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [-8, 8, 0, 0],
           "Description": "Translates the sampling coordinates without changing the shape's scale.",
           "Tooltip": "Use the offset to move through the procedural field."
         }

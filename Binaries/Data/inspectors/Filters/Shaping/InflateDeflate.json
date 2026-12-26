@@ -4,7 +4,10 @@
   "Category": "Shaping",
   "Description": "Broadly expands local highs or lows with a smooth, circular-neighborhood morphological pass.",
   "Runtime": {
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/inflate_deflate/inflate_deflate",
@@ -32,10 +35,7 @@
             "Type": "Int",
             "Default": 0,
             "Widget": "Dropdown",
-            "Options": [
-              "Inflate uphill",
-              "Deflate downhill"
-            ],
+            "Options": ["Inflate uphill", "Deflate downhill"],
             "Label": "Operation",
             "Description": "Inflate broadly expands nearby highs; Deflate broadly expands nearby lows."
           },
@@ -44,10 +44,7 @@
             "Type": "Int",
             "Default": 4,
             "Widget": "Slider",
-            "Constraints": [
-              1,
-              64
-            ],
+            "Constraints": [1, 64],
             "Label": "Push distance",
             "Description": "Neighborhood radius in 1K-reference texels; the same value covers the same terrain-space area at every map resolution."
           }
@@ -65,10 +62,7 @@
             "Type": "Float",
             "Default": 0.0,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              0.5
-            ],
+            "Constraints": [0.0, 0.5],
             "Label": "Boost threshold",
             "Description": "Slope above which the operation reaches twice its baseline displacement."
           },
@@ -77,10 +71,7 @@
             "Type": "Float",
             "Default": 0.01,
             "Widget": "Slider",
-            "Constraints": [
-              0.0001,
-              0.5
-            ],
+            "Constraints": [0.0001, 0.5],
             "Label": "Boost softness",
             "Description": "Smooth transition from the baseline pass to twice its displacement."
           }

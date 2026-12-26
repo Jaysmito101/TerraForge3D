@@ -6,11 +6,7 @@
     {
       "Name": "BaseColor",
       "Type": "Vector3",
-      "Default": [
-        0.58,
-        0.565,
-        0.54
-      ],
+      "Default": [0.58, 0.565, 0.54],
       "Widget": "Color",
       "Label": "Base Color",
       "Description": "Reflected share of light. The default is a pale clay that shows form well. Bare rock and soil sit between 0.2 and 0.5."
@@ -18,11 +14,7 @@
     {
       "Name": "SideColor",
       "Type": "Vector3",
-      "Default": [
-        0.13,
-        0.15,
-        0.21
-      ],
+      "Default": [0.13, 0.15, 0.21],
       "Widget": "Color",
       "Label": "Side Color",
       "Description": "Color of the cut sides of the terrain block."
@@ -32,10 +24,7 @@
       "Type": "Float",
       "Default": 0.78,
       "Widget": "Slider",
-      "Constraints": [
-        0.05,
-        1.0
-      ],
+      "Constraints": [0.05, 1.0],
       "Label": "Roughness",
       "Description": "Spread of reflections. Low values look wet or polished, and high values look dry and dusty."
     },
@@ -44,10 +33,7 @@
       "Type": "Float",
       "Default": 0.45,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Specular",
       "Description": "Strength of reflections. The default matches rock, and zero turns them off."
     }

@@ -12,14 +12,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0.0,
-        1.0
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0.0, 1.0],
+      "Constraints": [0, 1],
       "Label": "Normalized slope range",
       "Description": "Normalized slope interval used for the ramp."
     }

@@ -12,10 +12,7 @@
     "Type": "Float",
     "Default": 0.24,
     "Widget": "Slider",
-    "Constraints": [
-      0.0,
-      1.0
-    ],
+    "Constraints": [0.0, 1.0],
     "Label": "Sky Light Intensity",
     "Description": "Scales the contribution of environment lighting from the loaded skybox."
   }

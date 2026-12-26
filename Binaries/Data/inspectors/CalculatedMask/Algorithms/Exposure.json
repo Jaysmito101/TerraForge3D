@@ -15,14 +15,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0.6,
-        1
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0.6, 1],
+      "Constraints": [0, 1],
       "Label": "Exposure range",
       "Description": "Normalized exposure to include: 1 faces the direction, 0 faces away, and flat ground is 0.5."
     }

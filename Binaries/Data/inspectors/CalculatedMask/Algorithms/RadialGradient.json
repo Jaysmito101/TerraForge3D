@@ -12,14 +12,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0.1,
-        0.75
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0.1, 0.75],
+      "Constraints": [0, 1],
       "Label": "Inner / outer radius",
       "Description": "Normalized inner and outer radius of the gradient."
     }

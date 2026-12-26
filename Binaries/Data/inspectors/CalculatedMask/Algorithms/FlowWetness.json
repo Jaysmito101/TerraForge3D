@@ -12,14 +12,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0.55,
-        1
-      ],
-      "Constraints": [
-        0,
-        1
-      ],
+      "Default": [0.55, 1],
+      "Constraints": [0, 1],
       "Label": "Wetness range",
       "Description": "Normalized local wetness range to include."
     }

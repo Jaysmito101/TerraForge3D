@@ -50,12 +50,7 @@
           "Default": 0.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Scales the overall height amplitude of the generated shape.",
           "Tooltip": "Adjust the overall strength of this base shape."
         },
@@ -65,12 +60,7 @@
           "Default": 1.5,
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Controls the vertical height of the generated feature.",
           "Tooltip": "Adjust the feature's elevation contribution."
         },
@@ -79,12 +69,7 @@
           "Type": "Float",
           "Default": 0.7,
           "Widget": "Slider",
-          "Constraints": [
-            0.05,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0.05, 1, 0, 0],
           "Description": "Controls the size of the primary radial feature.",
           "Tooltip": "Increase radius to affect a larger area."
         },
@@ -94,12 +79,7 @@
           "Default": 0.2,
           "Label": "Mountain Falloff",
           "Widget": "Slider",
-          "Constraints": [
-            0.01,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0.01, 1, 0, 0],
           "Description": "Controls the falloff from the volcano's central mountain.",
           "Tooltip": "Increase it to spread the mountain transition over a larger area."
         },
@@ -109,12 +89,7 @@
           "Default": 1,
           "Label": "Crater Radius",
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Controls the radius of the volcanic crater.",
           "Tooltip": "Increase crater radius for a wider opening."
         },
@@ -124,12 +99,7 @@
           "Default": 2,
           "Label": "Crater Depth",
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            4,
-            0,
-            0
-          ],
+          "Constraints": [0, 4, 0, 0],
           "Description": "Controls the depth of the volcanic crater.",
           "Tooltip": "Increase crater depth for a stronger central depression."
         }
@@ -147,12 +117,7 @@
           "Type": "Float",
           "Default": 0.1,
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            0.5,
-            0,
-            0
-          ],
+          "Constraints": [0, 0.5, 0, 0],
           "Description": "Controls the amount of procedural warping applied to the shape.",
           "Tooltip": "Increase distortion for a less regular silhouette."
         },
@@ -162,12 +127,7 @@
           "Default": 1,
           "Label": "Distortion Scale",
           "Widget": "Slider",
-          "Constraints": [
-            0.001,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 8, 0, 0],
           "Description": "Controls the size of the distortion pattern.",
           "Tooltip": "Higher values generally create finer distortion."
         },
@@ -185,12 +145,7 @@
           "Default": 0.2,
           "Label": "Outside Noise",
           "Widget": "Slider",
-          "Constraints": [
-            0,
-            1,
-            0,
-            0
-          ],
+          "Constraints": [0, 1, 0, 0],
           "Description": "Controls noise applied outside the primary feature.",
           "Tooltip": "Increase this value to add more surrounding terrain variation."
         },
@@ -200,12 +155,7 @@
           "Default": 5,
           "Label": "Outside Noise Scale",
           "Widget": "Slider",
-          "Constraints": [
-            0.001,
-            16,
-            0,
-            0
-          ],
+          "Constraints": [0.001, 16, 0, 0],
           "Description": "Controls the scale of noise applied outside the primary feature.",
           "Tooltip": "Higher values generally create finer outside variation."
         }
@@ -221,18 +171,10 @@
         {
           "Name": "Offset",
           "Type": "Vector2",
-          "Default": [
-            0,
-            0
-          ],
+          "Default": [0, 0],
           "Widget": "Drag",
           "Sensitivity": 0.01,
-          "Constraints": [
-            -8,
-            8,
-            0,
-            0
-          ],
+          "Constraints": [-8, 8, 0, 0],
           "Description": "Translates the sampling coordinates without changing the shape's scale.",
           "Tooltip": "Use the offset to move through the procedural field."
         }

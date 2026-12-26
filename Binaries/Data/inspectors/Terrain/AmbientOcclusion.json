@@ -18,10 +18,7 @@
       "Type": "Float",
       "Default": 0.12,
       "Widget": "Slider",
-      "Constraints": [
-        0.01,
-        0.5
-      ],
+      "Constraints": [0.01, 0.5],
       "Label": "AO Radius (Terrain Scale)",
       "Description": "Sampling radius for terrain ambient occlusion, expressed as a fraction of the terrain scale."
     }

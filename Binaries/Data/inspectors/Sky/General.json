@@ -4,34 +4,22 @@
     "Type": "Int",
     "Default": 0,
     "Widget": "Dropdown",
-    "Options": [
-      "Studio",
-      "Sky"
-    ],
-    "OptionValues": [
-      0,
-      1
-    ],
+    "Options": ["Studio", "Sky"],
+    "OptionValues": [0, 1],
     "Label": "Backdrop",
     "Description": "Draw the terrain on a plain studio floor or under the visible sky. The sky lights the terrain in both cases."
   },
   {
     "Name": "StudioColor",
     "Type": "Vector3",
-    "Default": [
-      0.018,
-      0.026,
-      0.062
-    ],
+    "Default": [0.018, 0.026, 0.062],
     "Widget": "Color",
     "Label": "Studio Color",
     "Description": "Color of the studio floor and background.",
     "Conditions": [
       {
         "Name": "Backdrop",
-        "Values": [
-          0
-        ]
+        "Values": [0]
       }
     ]
   },
@@ -40,14 +28,8 @@
     "Type": "Int",
     "Default": 1,
     "Widget": "Dropdown",
-    "Options": [
-      "Sky map",
-      "Physical sky"
-    ],
-    "OptionValues": [
-      0,
-      1
-    ],
+    "Options": ["Sky map", "Physical sky"],
+    "OptionValues": [0, 1],
     "Label": "Sky Type",
     "Description": "The physical sky follows the sun and tints its light. The sky map uses a loaded HDR or LDR image."
   },
@@ -61,9 +43,7 @@
     "Conditions": [
       {
         "Name": "Backdrop",
-        "Values": [
-          1
-        ]
+        "Values": [1]
       }
     ]
   },
@@ -72,10 +52,7 @@
     "Type": "Float",
     "Default": 1.0,
     "Widget": "Slider",
-    "Constraints": [
-      0.0,
-      4.0
-    ],
+    "Constraints": [0.0, 4.0],
     "Label": "Background Brightness",
     "Description": "Brightness of the visible sky and haze. It does not change the light on the terrain."
   },
@@ -91,32 +68,14 @@
     "Type": "Int",
     "Default": 512,
     "Widget": "Dropdown",
-    "Options": [
-      "64",
-      "128",
-      "256",
-      "512",
-      "1024",
-      "2048",
-      "4096"
-    ],
-    "OptionValues": [
-      64,
-      128,
-      256,
-      512,
-      1024,
-      2048,
-      4096
-    ],
+    "Options": ["64", "128", "256", "512", "1024", "2048", "4096"],
+    "OptionValues": [64, 128, 256, 512, 1024, 2048, 4096],
     "Label": "Environment Map Size",
     "Description": "Resolution of the generated environment cube. Use a power-of-two value; larger values increase sky-map generation cost and memory use.",
     "Conditions": [
       {
         "Name": "SkyMode",
-        "Values": [
-          0
-        ]
+        "Values": [0]
       }
     ]
   },
@@ -125,28 +84,14 @@
     "Type": "Int",
     "Default": 32,
     "Widget": "Dropdown",
-    "Options": [
-      "16",
-      "32",
-      "64",
-      "128",
-      "256"
-    ],
-    "OptionValues": [
-      16,
-      32,
-      64,
-      128,
-      256
-    ],
+    "Options": ["16", "32", "64", "128", "256"],
+    "OptionValues": [16, 32, 64, 128, 256],
     "Label": "Irradiance Map Size",
     "Description": "Resolution of the generated diffuse irradiance cube. Use a power-of-two value.",
     "Conditions": [
       {
         "Name": "SkyMode",
-        "Values": [
-          0
-        ]
+        "Values": [0]
       }
     ]
   }

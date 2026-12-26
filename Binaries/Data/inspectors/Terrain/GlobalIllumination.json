@@ -18,10 +18,7 @@
       "Type": "Int",
       "Default": 128,
       "Widget": "Slider",
-      "Constraints": [
-        32,
-        256
-      ],
+      "Constraints": [32, 256],
       "Label": "GI Resolution",
       "Description": "Resolution of the terrain GI cache. Higher values improve spatial detail and increase memory and build cost."
     },
@@ -31,10 +28,7 @@
       "Type": "Int",
       "Default": 64,
       "Widget": "Slider",
-      "Constraints": [
-        1,
-        256
-      ],
+      "Constraints": [1, 256],
       "Label": "GI Target Samples",
       "Description": "Total samples accumulated for each terrain GI cache texel before the result is considered complete."
     },
@@ -44,10 +38,7 @@
       "Type": "Int",
       "Default": 1,
       "Widget": "Slider",
-      "Constraints": [
-        1,
-        8
-      ],
+      "Constraints": [1, 8],
       "Label": "GI Samples / Dispatch",
       "Description": "Number of GI samples built per compute dispatch. Higher values complete faster but use more GPU time per update."
     }

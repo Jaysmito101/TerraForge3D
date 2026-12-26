@@ -12,14 +12,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        15,
-        45
-      ],
-      "Constraints": [
-        0,
-        90
-      ],
+      "Default": [15, 45],
+      "Constraints": [0, 90],
       "Label": "Slope range",
       "Description": "Minimum and maximum slope angle in degrees."
     }

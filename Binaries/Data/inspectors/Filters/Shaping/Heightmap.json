@@ -4,13 +4,21 @@
   "Category": "Shaping",
   "Description": "Loads an image as a terrain field. The red channel is sampled across the full terrain area and can be scaled, offset, or inverted before merging.",
   "Runtime": {
-    "Defaults": { "MergeMode": "Override" },
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Defaults": {
+      "MergeMode": "Override"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/heightmap/heightmap",
         "Uniforms": {
-          "u_Heightmap": { "Parameter": "Source.Heightmap", "PresenceUniform": "u_HasHeightmap" },
+          "u_Heightmap": {
+            "Parameter": "Source.Heightmap",
+            "PresenceUniform": "u_HasHeightmap"
+          },
           "u_HeightScale": "Blend.HeightScale",
           "u_HeightOffset": "Blend.HeightOffset",
           "u_FitToFieldRange": "Blend.FitToFieldRange",
@@ -38,10 +46,7 @@
             "Type": "Texture",
             "BitDepth": 16,
             "Widget": "Texture",
-            "Constraints": [
-              96,
-              96
-            ],
+            "Constraints": [96, 96],
             "Label": "Heightmap",
             "Description": "Image used as the terrain height field. The red channel is sampled as the height value.",
             "Tooltip": "Click the preview to choose a heightmap image. The filter remains inactive until a valid image is selected."
@@ -52,10 +57,7 @@
             "Default": 1.0,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              0.01,
-              4.0
-            ],
+            "Constraints": [0.01, 4.0],
             "Label": "Map scale",
             "Description": "Scales the imported heightmap in terrain space.",
             "Tooltip": "Uniformly scales the heightmap on both axes. Values below 1 make a smaller placed patch."
@@ -63,16 +65,10 @@
           {
             "Name": "MapPosition",
             "Type": "Vector2",
-            "Default": [
-              0.0,
-              0.0
-            ],
+            "Default": [0.0, 0.0],
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              -1.0,
-              1.0
-            ],
+            "Constraints": [-1.0, 1.0],
             "Label": "Map position",
             "Description": "Moves the heightmap center relative to the terrain center.",
             "Tooltip": "Uses normalized terrain coordinates: 0,0 is centered and +/-1 moves by one terrain width or height."
@@ -83,10 +79,7 @@
             "Default": 0.0,
             "Widget": "Drag",
             "Sensitivity": 0.5,
-            "Constraints": [
-              -180.0,
-              180.0
-            ],
+            "Constraints": [-180.0, 180.0],
             "Label": "Map rotation",
             "Description": "Rotates the imported heightmap around its center in degrees."
           }
@@ -104,10 +97,7 @@
             "Type": "Float",
             "Default": 0.02,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              0.5
-            ],
+            "Constraints": [0.0, 0.5],
             "Label": "Edge feather",
             "Description": "Softens the transition between the imported patch and the existing terrain.",
             "Tooltip": "Increase this when placing a smaller map to avoid a visible rectangular edge."
@@ -118,10 +108,7 @@
             "Default": 1.0,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              -4.0,
-              4.0
-            ],
+            "Constraints": [-4.0, 4.0],
             "Label": "Height scale",
             "Description": "Multiplies the sampled height values before merging them.",
             "Tooltip": "Use this to increase, reduce, or reverse the heightmap amplitude."
@@ -132,10 +119,7 @@
             "Default": 0.0,
             "Widget": "Drag",
             "Sensitivity": 0.01,
-            "Constraints": [
-              -2.0,
-              2.0
-            ],
+            "Constraints": [-2.0, 2.0],
             "Label": "Height offset",
             "Description": "Adds a constant offset to the sampled height values.",
             "Tooltip": "Shifts the imported heightmap up or down before the merge stage."

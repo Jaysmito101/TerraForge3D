@@ -4,13 +4,21 @@
   "Category": "Shaping",
   "Description": "Remaps the current noise values through a normalized 2D curve while preserving the field's min/max range.",
   "Runtime": {
-    "Defaults": { "MergeMode": "Override" },
-    "Statistics": { "NeedsMinMax": true, "NeedsHistogram": false },
+    "Defaults": {
+      "MergeMode": "Override"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
     "Steps": [
       {
         "Shader": "generation/filters/shaping/curve/curve",
         "Uniforms": {
-          "u_Curve": { "Parameter": "Curve.Curve", "PointCountUniform": "u_CurvePointCount" },
+          "u_Curve": {
+            "Parameter": "Curve.Curve",
+            "PointCountUniform": "u_CurvePointCount"
+          },
           "u_Softness": "Falloff.Softness"
         }
       }
@@ -31,14 +39,8 @@
             "Type": "Curve",
             "PointCount": 2,
             "Default": [
-              [
-                0.0,
-                0.0
-              ],
-              [
-                1.0,
-                1.0
-              ]
+              [0.0, 0.0],
+              [1.0, 1.0]
             ],
             "Widget": "Curve",
             "Label": "Noise curve",
@@ -59,10 +61,7 @@
             "Type": "Float",
             "Default": 0.0,
             "Widget": "Slider",
-            "Constraints": [
-              0.0,
-              1.0
-            ],
+            "Constraints": [0.0, 1.0],
             "Label": "Softness",
             "Description": "Blends each straight segment toward a stronger smootherstep transition between its control points.",
             "Tooltip": "Zero keeps the control points piecewise-linear. Higher values create a more pronounced eased transition while still passing through every control point."

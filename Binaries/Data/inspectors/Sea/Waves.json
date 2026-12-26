@@ -8,10 +8,7 @@
       "Type": "Float",
       "Default": 0.4,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.5
-      ],
+      "Constraints": [0.0, 1.5],
       "Label": "Wave Height",
       "Description": "Steepness of the waves. Low values look like a sheltered bay, and values above one look like a storm with whitecaps."
     },
@@ -20,10 +17,7 @@
       "Type": "Float",
       "Default": 0.02,
       "Widget": "Slider",
-      "Constraints": [
-        0.002,
-        0.2
-      ],
+      "Constraints": [0.002, 0.2],
       "Label": "Wave Length",
       "Description": "Length of the largest waves relative to the terrain width. Small waves make the terrain look bigger."
     },
@@ -32,10 +26,7 @@
       "Type": "Float",
       "Default": 35.0,
       "Widget": "Slider",
-      "Constraints": [
-        -180.0,
-        180.0
-      ],
+      "Constraints": [-180.0, 180.0],
       "Label": "Wind Direction",
       "Description": "Direction the waves travel, in degrees."
     },
@@ -44,10 +35,7 @@
       "Type": "Float",
       "Default": 0.5,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        4.0
-      ],
+      "Constraints": [0.0, 4.0],
       "Label": "Speed",
       "Description": "Speed of the waves. Zero freezes them."
     }

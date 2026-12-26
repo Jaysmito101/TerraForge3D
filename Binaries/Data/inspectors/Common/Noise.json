@@ -15,18 +15,7 @@
     "Name": "NoiseAlgorithm",
     "Label": "Noise Algorithm",
     "Description": "Selects the noise family used for every noise octave.",
-    "Options": [
-      "Billow",
-      "Simplex",
-      "Perlin",
-      "Gabor",
-      "Value",
-      "Phasor",
-      "Ridged",
-      "Voronoi",
-      "White",
-      "Worley"
-    ],
+    "Options": ["Billow", "Simplex", "Perlin", "Gabor", "Value", "Phasor", "Ridged", "Voronoi", "White", "Worley"],
     "OptionValues": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
   },
   {
@@ -35,10 +24,7 @@
     "Name": "NoiseFrequency",
     "Default": 0.45,
     "Sensitivity": 0.001,
-    "Constraints": [
-      0.001,
-      64
-    ],
+    "Constraints": [0.001, 64],
     "Label": "Noise Scale",
     "Description": "Controls the size of the shared noise features.",
     "Tooltip": "Higher values create smaller, more closely spaced features."
@@ -47,10 +33,7 @@
     "Type": "Float",
     "Widget": "Drag",
     "Sensitivity": 0.01,
-    "Constraints": [
-      1,
-      4
-    ],
+    "Constraints": [1, 4],
     "Name": "NoiseLacunarity",
     "Default": 1.8,
     "Label": "Noise Lacunarity",
@@ -60,10 +43,7 @@
   {
     "Type": "Float",
     "Widget": "Slider",
-    "Constraints": [
-      0,
-      0.99
-    ],
+    "Constraints": [0, 0.99],
     "Name": "NoisePersistence",
     "Default": 0.55,
     "Label": "Noise Persistence",
@@ -75,10 +55,7 @@
     "Widget": "Slider",
     "Name": "NoiseOctaves",
     "Default": 10,
-    "Constraints": [
-      1,
-      10
-    ],
+    "Constraints": [1, 10],
     "Label": "Noise Octaves",
     "Description": "Controls how many layers are evaluated.",
     "Tooltip": "More layers add detail and increase generation cost."
@@ -87,10 +64,7 @@
     "Type": "Float",
     "Widget": "Drag",
     "Sensitivity": 0.01,
-    "Constraints": [
-      0,
-      4
-    ],
+    "Constraints": [0, 4],
     "Name": "NoiseWarp",
     "Default": 0,
     "Label": "Noise Warp",
@@ -100,10 +74,7 @@
   {
     "Type": "Float",
     "Widget": "Slider",
-    "Constraints": [
-      0,
-      1
-    ],
+    "Constraints": [0, 1],
     "Name": "NoiseJitter",
     "Default": 0.75,
     "Label": "Noise Jitter",
@@ -112,22 +83,14 @@
     "Conditions": [
       {
         "Name": "NoiseAlgorithm",
-        "Values": [
-          3,
-          7,
-          9
-        ]
+        "Values": [3, 7, 9]
       }
     ]
   },
   {
     "Name": "NoiseOffset",
     "Type": "Vector3",
-    "Default": [
-      0,
-      0,
-      0
-    ],
+    "Default": [0, 0, 0],
     "Widget": "Drag",
     "Sensitivity": 0.01,
     "Label": "Sampling Offset",

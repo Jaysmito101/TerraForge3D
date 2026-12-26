@@ -4,10 +4,7 @@
     "Type": "Float",
     "Default": 4,
     "Widget": "Slider",
-    "Constraints": [
-      0.125,
-      64
-    ],
+    "Constraints": [0.125, 64],
     "Label": "Terrain sample radius (1K reference)",
     "Description": "Sets the world-space footprint in pixels at a 1024 map resolution.",
     "Tooltip": "The footprint scales with map resolution. Smaller values reveal finer terrain features when the map supports them."

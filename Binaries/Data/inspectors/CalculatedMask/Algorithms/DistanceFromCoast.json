@@ -12,14 +12,8 @@
     {
       "Name": "Range",
       "Type": "Vector2",
-      "Default": [
-        0,
-        0.5
-      ],
-      "Constraints": [
-        0,
-        100
-      ],
+      "Default": [0, 0.5],
+      "Constraints": [0, 100],
       "Label": "Height distance",
       "Description": "Absolute height distance from sea level to include."
     }

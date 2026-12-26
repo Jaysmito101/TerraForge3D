@@ -9,10 +9,7 @@
       "Default": 0.5,
       "Widget": "Drag",
       "Sensitivity": 0.01,
-      "Constraints": [
-        0.0,
-        4.0
-      ],
+      "Constraints": [0.0, 4.0],
       "Label": "Foam Intensity",
       "Description": "Amount of foam along the shore and on breaking waves."
     },
@@ -22,21 +19,14 @@
       "Default": 0.16,
       "Widget": "Drag",
       "Sensitivity": 0.005,
-      "Constraints": [
-        0.001,
-        5.0
-      ],
+      "Constraints": [0.001, 5.0],
       "Label": "Shore Foam Width",
       "Description": "Width of the foam along the shoreline."
     },
     {
       "Name": "FoamColor",
       "Type": "Vector3",
-      "Default": [
-        0.85,
-        0.88,
-        0.9
-      ],
+      "Default": [0.85, 0.88, 0.9],
       "Widget": "Color",
       "Label": "Foam Color",
       "Description": "Color of all foam effects."

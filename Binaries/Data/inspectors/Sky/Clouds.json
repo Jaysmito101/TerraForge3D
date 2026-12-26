@@ -27,10 +27,7 @@
       "Type": "Float",
       "Default": 0.5,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Coverage",
       "Description": "Share of the layer that is filled with clouds."
     },
@@ -40,10 +37,7 @@
       "Type": "Float",
       "Default": 1.0,
       "Widget": "Slider",
-      "Constraints": [
-        0.05,
-        4.0
-      ],
+      "Constraints": [0.05, 4.0],
       "Label": "Density",
       "Description": "Thickness of the cloud material. Low values look like thin mist."
     },
@@ -53,10 +47,7 @@
       "Type": "Float",
       "Default": 0.3,
       "Widget": "Slider",
-      "Constraints": [
-        0.05,
-        1.5
-      ],
+      "Constraints": [0.05, 1.5],
       "Label": "Cloud Size",
       "Description": "Size of a cloud relative to the terrain width."
     },
@@ -66,10 +57,7 @@
       "Type": "Float",
       "Default": 0.7,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        3.0
-      ],
+      "Constraints": [0.0, 3.0],
       "Label": "Altitude",
       "Description": "Height of the cloud base. Zero is the lowest ground and one is the highest peak."
     },
@@ -79,10 +67,7 @@
       "Type": "Float",
       "Default": 0.16,
       "Widget": "Slider",
-      "Constraints": [
-        0.01,
-        0.6
-      ],
+      "Constraints": [0.01, 0.6],
       "Label": "Layer Thickness",
       "Description": "Height of the cloud layer relative to the terrain width."
     },
@@ -92,10 +77,7 @@
       "Type": "Float",
       "Default": 0.6,
       "Widget": "Slider",
-      "Constraints": [
-        0.3,
-        4.0
-      ],
+      "Constraints": [0.3, 4.0],
       "Label": "Extent",
       "Description": "Distance from the center at which the clouds have faded out, in terrain widths. The terrain itself ends at 0.5."
     },
@@ -105,10 +87,7 @@
       "Type": "Float",
       "Default": 0.8,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        1.0
-      ],
+      "Constraints": [0.0, 1.0],
       "Label": "Shadow Strength",
       "Description": "How strongly the clouds block sunlight on the ground."
     },
@@ -118,10 +97,7 @@
       "Type": "Float",
       "Default": 0.004,
       "Widget": "Slider",
-      "Constraints": [
-        0.0,
-        0.1
-      ],
+      "Constraints": [0.0, 0.1],
       "Label": "Drift Speed",
       "Description": "Terrain widths that the clouds move per second. Zero holds them still."
     },
@@ -131,10 +107,7 @@
       "Type": "Int",
       "Default": 3,
       "Widget": "Slider",
-      "Constraints": [
-        0,
-        100
-      ],
+      "Constraints": [0, 100],
       "Label": "Seed",
       "Description": "Chooses a different cloud arrangement."
     }
