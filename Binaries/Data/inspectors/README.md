@@ -333,6 +333,7 @@ The filter `ID` is the stable saved-project identifier; change its display
 | --- | --- |
 | `Steps` | Required. What the filter does, from top to bottom. |
 | `Uniforms` | Optional. Shader values shared by every step. See [Uniform bindings](#uniform-bindings). |
+| `Guide` | Optional. Gives the filter a guide mask and names what it controls, for example `"Rainfall"`. See [Guide mask](#guide-mask). |
 | `Fields` | Optional. Extra textures by name, for example `{ "Water": "RG32F" }`. |
 | `Resolution` | Optional. Size of the `Fields` grid. Zero, or a value above the terrain resolution, uses the terrain resolution. |
 | `Defaults.MergeMode` | `Override`, `Add`, `Subtract`, `Multiply`, or `Blend` (default). |
@@ -348,7 +349,8 @@ There are three kinds of step:
 | --- | --- |
 | `{ "Shader": ... }` | A pass: runs a shader once. |
 | `{ "Repeat": ..., "Steps": [...] }` | A loop: runs its steps several times. |
-| `{ "Steps": [...] }` | A group: runs its steps with their own private fields. See [Groups](#groups). |
+| `{ "Repeat": ..., "Shader": ... }` | A loop around one pass. |
+| `{ "Interval": ..., "Steps": [...] }` | A group: runs its steps on some rounds of the loop around it. See [Groups](#groups). |
 
 **A loop builds on itself.** Each round starts from what the previous round
 left behind. Only a new run of the filter starts again from `Input`.
@@ -408,47 +410,76 @@ name the fields of every pass.
 | --- | --- |
 | `Repeat` | `4` repeats four times. `{ "First": 16, "Count": 4 }` repeats 16 times when the loop first runs, and 4 times on later runs within the same filter run. `{ "HalveFrom": 64 }` starts with a `u_Stride` of resolution / 64 and halves it on each round down to 1. Counts are clamped to `[0, 4096]`. |
 | `StepsPerIterationAt512` | Optional. Runs this many rounds per count on a 512 grid, scaled with the grid size. Needed by explicit flow, whose time step shrinks with the cell. |
-| `Every` | As for a pass. |
+| `Every` | As for a pass. On a loop around one pass, it applies to the whole loop. |
 
-`Resolution`, `Repeat`, `Every`, `Cost`, and `Interval` take a whole number, the
-path of an `Int` inspector parameter (`"Erosion.Iterations"`), or a group setting
-(`{ "Setting": "SpreadDivisor" }`).
+`Resolution`, `Repeat`, `Every`, `Cost`, and `Interval` take a whole number, or the
+path of an `Int` inspector parameter (`"Erosion.Iterations"`).
 
 Every pass receives `u_Resolution`, `u_TerrainResolution`, `u_Step` (the round of
 the outermost loop), `u_Repeat` (the round of the innermost loop), and `u_Stride`.
 
+#### Guide mask
+
+Every filter has a result mask, which limits where the finished result shows. `Guide`
+adds a second mask that the simulation itself reads, so its effect can spread past the
+painted area: rain on a peak still runs downhill past the paint. A filter with a `Guide` can
+read the read-only field `Guide`, which has the size of the terrain. Start with
+`erosion/common/guide`, which averages it down to a field of the filter's grid:
+
+```json
+"Guide": "Rainfall",
+"Fields": { "Rain": "R16F" },
+"Steps": [
+  { "Shader": "generation/filters/erosion/common/guide", "Reads": ["Guide"], "Writes": ["Rain"] }
+]
+```
+
+The field is 1 everywhere while the guide is off. A pass that reads `Guide` directly
+must check `u_UseGuide` and `u_InvertGuide` itself.
+
+Apply the guide where the effect starts, not to what it adds up to. `Drainage.json`
+weights the water that each cell adds *before* counting. Scaling `Area` afterwards would
+stop rivers at the edge of the mask, as the result mask already does.
+
 #### Groups
 
-A group derives fields from other fields, such as drainage from the bed. Shared
-groups live in `Filters/Operators`; include one before the pass that needs it and
-override what differs:
+A group refreshes fields that the rest of the loop reads, such as drainage from the
+bed. It uses the fields and uniforms of its filter:
 
 ```json
 {
-  "$include": "../Operators/Channels.json",
-  "Inputs": { "Surface": "Bed" },
-  "Outputs": { "Channel": "Strength" },
-  "Interval": 64,
-  "Settings": { "SpreadDivisor": 16 }
+  "Interval": 48,
+  "Steps": [
+    { "$include": "../Operators/Drainage.json" },
+    {
+      "Repeat": { "HalveFrom": 64 },
+      "Shader": "generation/filters/erosion/drainage/spread",
+      "Reads": ["Area", "Channel"],
+      "Writes": ["Channel"]
+    }
+  ]
 }
 ```
 
-| Group entry | Meaning |
-| --- | --- |
-| `Inputs` | Group name to outer field. Read-only inside the group, which sees no other outer field. |
-| `Outputs` | Outer name to group field. Read-only for the steps after the group. |
-| `Fields` | Fields private to the group. They keep their contents between rounds. |
-| `Interval` | Inside a loop only. Runs on the first round and then on every Nth. Zero runs it only on the first. |
-| `Settings` | Numbers that the group's steps refer to with `Setting`. |
-| `Uniforms`, `Steps` | As for the filter. |
+`Interval` works inside a loop only. The group runs on the first round and then on
+every Nth. Zero runs it only on the first. `Interval` and `Every` differ on purpose:
+a group prepares fields that the first round already needs, while `Every` waits until
+N rounds have passed.
 
-`Interval` and `Every` differ on purpose: a group prepares fields that the first
-round already needs, while `Every` waits until N rounds have passed.
+#### Shared steps
 
-| Shared group | Output |
-| --- | --- |
-| `Channels.json` | `Strength`: channel strength, widened over the banks. Needs a `u_BankWidth` uniform. |
-| `Spill.json` | `Spill`: the lowest level at which water still drains. |
+`Filters/Operators` holds lists of steps that several filters include. The filter must
+declare the fields and uniforms they use, under these names:
+
+| File | Fields | Uniforms | Result |
+| --- | --- | --- | --- |
+| `SpillPasses.json` | `Bed`, `Spill` (`R32F`) | `u_SpillGrade` | `Spill`: the lowest level at which water still drains. |
+| `Drainage.json` | The above, `Source` (`R16F`), `Receivers` (`R8UI`), `Area` (`R32UI`) | `u_SpillGrade` | `Receivers`: where each cell drains to. `Area`: how much `Source` drains through it. Read it with `AREA_MASK` and `unitsPerCell()`. |
+
+A missing field is reported as an error. A missing uniform is not:
+the shader keeps the value from whichever filter used it last.
+The order of the steps matters: directions need the filled surface, and counting needs
+the directions.
 
 #### Errors
 
