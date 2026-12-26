@@ -70,11 +70,18 @@ namespace tf3d::generators
 
             FilterProgram Build(const nlohmann::json &runtime)
             {
-                RequireKeys(runtime, "Runtime", {"Defaults", "Statistics", "Resolution", "Uniforms", "Fields", "Steps"});
+                RequireKeys(runtime, "Runtime", {"Defaults", "Statistics", "Resolution", "Uniforms", "Guide", "Fields", "Steps"});
 
                 Scope scope;
                 scope.fields["Input"]  = {FilterFieldId::Input, true};
                 scope.fields["Output"] = {FilterFieldId::Output, false};
+                if (runtime.contains("Guide")) {
+                    m_Program.guide = runtime["Guide"].get<std::string>();
+                    if (m_Program.guide.empty()) {
+                        Fail("needs Guide to name what the guide mask controls");
+                    }
+                    scope.fields["Guide"] = {FilterFieldId::Guide, true};
+                }
                 scope.uniforms.Add(Member(runtime, "Uniforms", Object), m_Inspector);
                 AddFields(runtime, scope);
                 m_HasResolution      = runtime.contains("Resolution");
@@ -85,6 +92,10 @@ namespace tf3d::generators
                 CollectPasses(m_Program.steps, passes);
                 if (std::ranges::none_of(passes, [](const FilterPass *pass) { return Contains(pass->writes, FilterFieldId::Output); })) {
                     Fail("has no step that writes Output");
+                }
+                if (!m_Program.guide.empty() &&
+                    std::ranges::none_of(passes, [](const FilterPass *pass) { return Contains(pass->reads, FilterFieldId::Guide); })) {
+                    Fail("has a Guide that no step reads");
                 }
                 for (auto *pass : passes) {
                     pass->rebindUniforms = pass->uniforms.UsesTexture() || std::ranges::any_of(passes, [&](const FilterPass *other) {

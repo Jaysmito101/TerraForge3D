@@ -20,6 +20,7 @@ namespace tf3d::generators
     enum class FilterFieldId : size_t {
         Input,
         Output,
+        Guide,
         FirstDeclared,
     };
 
@@ -83,6 +84,7 @@ namespace tf3d::generators
         std::vector<GLenum> fieldFormats;
         std::vector<FilterStep> steps;
         size_t loopCount = 0;
+        std::string guide;
     };
 
     // Throws std::runtime_error with the reason when the configuration is invalid.
