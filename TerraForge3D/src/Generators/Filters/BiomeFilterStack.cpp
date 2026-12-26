@@ -253,7 +253,7 @@ namespace tf3d::generators
             if (filter == nullptr || !filterState.enabled) {
                 continue;
             }
-            filter->UpdateGeneratedMask(filterState, context, current);
+            filter->UpdateGeneratedMasks(filterState, context, current);
             if (!context->IsCurrent()) {
                 return;
             }

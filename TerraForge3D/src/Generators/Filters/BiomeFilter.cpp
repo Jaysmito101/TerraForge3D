@@ -32,6 +32,9 @@ namespace tf3d::generators
         m_InspectorReady = m_Definition->BuildInspector(*m_Inspector);
         m_MaskLayer      = std::make_shared<MaskLayer>(m_AppState, glm::vec3(1.0f, 0.0f, 0.0f),
                                                        "None");
+        if (!m_Definition->GetGuide().empty()) {
+            m_GuideLayer = std::make_shared<MaskLayer>(m_AppState, glm::vec3(0.1f, 0.5f, 1.0f), "None");
+        }
         PublishState();
     }
 
@@ -57,7 +60,7 @@ namespace tf3d::generators
         }
 
         if (m_MaskLayer != nullptr) {
-            changed |= m_MaskLayer->ShowOptionalSettings(m_UIState.useMask, m_UIState.invertMask);
+            changed |= ShowMasks();
         }
 
         if (changed) {
@@ -66,21 +69,57 @@ namespace tf3d::generators
         return changed;
     }
 
+    bool BiomeFilter::ShowMasks()
+    {
+        if (m_GuideLayer == nullptr) {
+            return m_MaskLayer->ShowOptionalSettings(m_UIState.useMask, m_UIState.invertMask);
+        }
+        if (!ImGui::BeginTabBar("Filter masks")) {
+            return false;
+        }
+
+        bool changed = false;
+        if (ImGui::BeginTabItem("Guide mask")) {
+            ImGui::TextWrapped("Controls: %s. Used while the filter runs, so the effect can spread past the mask.",
+                               m_Definition->GetGuide().c_str());
+            // The viewport shows one mask, so the hidden tab gives it up first.
+            changed |= m_MaskLayer->HideViewportOverlay();
+            changed |= m_GuideLayer->ShowOptionalSettings(m_UIState.useGuide, m_UIState.invertGuide);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Result mask")) {
+            ImGui::TextWrapped("Limits where the finished result shows. Used after the filter runs.");
+            changed |= m_GuideLayer->HideViewportOverlay();
+            changed |= m_MaskLayer->ShowOptionalSettings(m_UIState.useMask, m_UIState.invertMask);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+        return changed;
+    }
+
     void BiomeFilter::Resize(int size)
     {
         if (m_MaskLayer != nullptr) {
             m_MaskLayer->Resize(size);
         }
+        if (m_GuideLayer != nullptr) {
+            m_GuideLayer->Resize(size);
+        }
     }
 
-    bool BiomeFilter::UpdateGeneratedMask(const State &state,
-                                          const GenerationContext *context,
-                                          GeneratorData *sourceData)
+    void BiomeFilter::UpdateGeneratedMasks(const State &state,
+                                           const GenerationContext *context,
+                                           GeneratorData *sourceData)
     {
-        if (!state.useMask || context == nullptr || m_MaskLayer == nullptr || sourceData == nullptr) {
-            return false;
+        if (context == nullptr || sourceData == nullptr) {
+            return;
         }
-        return m_MaskLayer->Apply(state.mask, context, sourceData) && m_MaskLayer->GetTexture() != nullptr;
+        if (state.useMask && m_MaskLayer != nullptr) {
+            m_MaskLayer->Apply(state.mask, context, sourceData);
+        }
+        if (state.useGuide && m_GuideLayer != nullptr) {
+            m_GuideLayer->Apply(state.guide, context, sourceData);
+        }
     }
 
     BiomeFilter::State BiomeFilter::CaptureState() const
@@ -89,6 +128,9 @@ namespace tf3d::generators
         state.values = m_Inspector->Clone();
         if (m_MaskLayer != nullptr) {
             state.mask = m_MaskLayer->GetState().value;
+        }
+        if (m_GuideLayer != nullptr) {
+            state.guide = m_GuideLayer->GetState().value;
         }
         return state;
     }
@@ -141,6 +183,11 @@ namespace tf3d::generators
         if (m_MaskLayer != nullptr) {
             m_MaskLayer->LoadFrom(data);
         }
+        if (m_GuideLayer != nullptr) {
+            m_UIState.useGuide    = data->Get<bool>("UseGuide", m_UIState.useGuide);
+            m_UIState.invertGuide = data->Get<bool>("InvertGuide", m_UIState.invertGuide);
+            m_GuideLayer->LoadFrom(data->Get<SerializerNode>("Guide"));
+        }
         PublishState();
         return true;
     }
@@ -160,6 +207,13 @@ namespace tf3d::generators
         }
         if (m_MaskLayer != nullptr) {
             m_MaskLayer->SaveTo(node);
+        }
+        if (m_GuideLayer != nullptr) {
+            auto guide = CreateSerializerNode();
+            m_GuideLayer->SaveTo(guide);
+            node->Set("UseGuide", m_UIState.useGuide);
+            node->Set("InvertGuide", m_UIState.invertGuide);
+            node->Set("Guide", guide);
         }
         return node;
     }

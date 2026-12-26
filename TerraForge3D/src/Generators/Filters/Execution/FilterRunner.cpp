@@ -50,6 +50,7 @@ namespace tf3d::generators
                 // A resolution of zero, or one above the terrain resolution, works on the terrain grid.
                 const int32_t requested = Evaluate(m_Program.resolution);
                 m_TerrainResolution     = request.context.tileResolution;
+                m_Guide                 = request.state.useGuide ? request.filter.GetGuideTexture() : nullptr;
                 m_Resolution            = requested > 0 ? std::min(std::max(requested, MinResolution), m_TerrainResolution) : m_TerrainResolution;
             }
 
@@ -128,6 +129,8 @@ namespace tf3d::generators
                 shader.SetUniform1i("u_Resolution", m_Resolution);
                 shader.SetUniform1i("u_TerrainResolution", m_TerrainResolution);
                 shader.SetUniform1i("u_HasFieldHistogram", m_Request.filter.NeedsHistogram() ? 1 : 0);
+                shader.SetUniform1i("u_UseGuide", m_Guide != nullptr ? 1 : 0);
+                shader.SetUniform1i("u_InvertGuide", m_Request.state.invertGuide ? 1 : 0);
 
                 // Reads take the first texture units, so inspector textures start after them.
                 pass.uniforms.ApplyToShader(shader, m_Request.state.values.GetDataStore(), static_cast<int>(MaxFilterReads));
@@ -233,6 +236,10 @@ namespace tf3d::generators
 
             void BindForReading(FilterFieldId id, uint32_t textureUnit)
             {
+                if (id == FilterFieldId::Guide && m_Guide != nullptr) {
+                    m_Guide->Bind(static_cast<int32_t>(textureUnit));
+                    return;
+                }
                 const auto &field = GetField(id);
                 if (field.current != nullptr) {
                     field.current->Bind(textureUnit);
@@ -245,6 +252,7 @@ namespace tf3d::generators
             const FilterProgram &m_Program;
             FilterTexturePool &m_Pool;
             FilterDispatchQueue m_Queue;
+            GeneratorTexture *m_Guide   = nullptr;
             int32_t m_TerrainResolution = 0;
             int32_t m_Resolution        = 0;
             std::vector<Field> m_Fields;
