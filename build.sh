@@ -36,7 +36,7 @@ Commands:
   setup       Initialize and update all Git submodules.
   configure   Generate the selected CMake build tree.
   build       Configure when needed, then build terraforge3d.
-  format      Run clang-format on TerraForge3D-owned C/C++ files.
+  format      Run clang-format on TerraForge3D-owned C/C++ and JSON files.
   run         Build when needed, then run terraforge3d.
   clean       Remove generated build/CMake files; use --all for every build tree.
   all         Run setup, configure, and build.
@@ -346,6 +346,7 @@ format_project() {
         --glob '*.hpp'
         --glob '*.hxx'
         --glob '*.inl'
+        --glob '*.json'
         --glob '!vendor/**'
         --glob '!**/vendor/**'
         --glob '!build/**'
@@ -369,11 +370,11 @@ format_project() {
     done <<< "$relative_files"
 
     if [[ "${#files[@]}" -eq 0 ]]; then
-        echo "No project C/C++ files found to format."
+        echo "No project C/C++ or JSON files found to format."
         return 0
     fi
 
-    echo "Formatting ${#files[@]} project C/C++ files with clang-format..."
+    echo "Formatting ${#files[@]} project C/C++ and JSON files with clang-format..."
     clang-format \
         -i \
         --style=file \
