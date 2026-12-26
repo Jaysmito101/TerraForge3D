@@ -38,7 +38,7 @@ namespace tf3d::api::biomes::filters
 
     ENDPOINT(Update, {
         ABOUT("Partially update filter behavior and parameters. Parameters are checked against "
-              "this filter's own inspector schema. Its mask is a separate referenced resource.");
+              "this filter's own inspector schema. Its masks are separate referenced resources.");
         INPUT(UpdateInput);
         OUTPUT(FilterState);
         HANDLER(UpdateFilter);
@@ -70,7 +70,13 @@ namespace tf3d::api::biomes::filters
 
     static FilterState Describe(const BiomeManager &biome, const BiomeFilter &filter, int32_t position)
     {
-        const Json saved = filter.Save()->ToJson();
+        const Json saved    = filter.Save()->ToJson();
+        const auto maskLink = [&](const char *kind) {
+            return LinkTo<masks::Get>({{"BiomeId", biome.GetBiomeID().GetValue()},
+                                       {"MaskKind", kind},
+                                       {"FilterId", filter.GetID()}});
+        };
+        const bool hasGuide = filter.GetGuideLayer() != nullptr;
         return {filter.GetID(),
                 filter.GetDefinitionID(),
                 filter.GetName(),
@@ -82,9 +88,10 @@ namespace tf3d::api::biomes::filters
                 saved.at("Strength"),
                 static_cast<Merge>(saved.at("MergeMode").get<int>()),
                 saved.value("Parameters", Json::object()),
-                LinkTo<masks::Get>({{"BiomeId", biome.GetBiomeID().GetValue()},
-                                    {"MaskKind", "filter"},
-                                    {"FilterId", filter.GetID()}}),
+                maskLink("filter"),
+                hasGuide ? std::optional<bool>(saved.at("UseGuide")) : std::nullopt,
+                hasGuide ? std::optional<bool>(saved.at("InvertGuide")) : std::nullopt,
+                hasGuide ? std::optional(maskLink("filter-guide")) : std::nullopt,
                 filter_catalog::SchemaLink(filter.GetDefinitionID())};
     }
 
@@ -178,7 +185,10 @@ namespace tf3d::api::biomes::filters
         }
 
         const FilterChanges &changes = in.State.value();
-        const auto &parameters       = changes.Parameters.value();
+        if ((changes.UseGuide || changes.InvertGuide) && filter->GetGuideLayer() == nullptr) {
+            return Rejected("This filter has no guide mask.");
+        }
+        const auto &parameters = changes.Parameters.value();
         if (parameters) {
             auto failure = CheckSettings(*parameters,
                                          filter->GetParameterSchema(),

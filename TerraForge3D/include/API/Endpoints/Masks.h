@@ -30,7 +30,7 @@ namespace tf3d::api::biomes::masks
     inline constexpr double MinBrushSize        = 0.005;
     inline constexpr double MaxBrushSize        = 2.0;
 
-    using MaskKind   = rfl::Literal<"biome", "base-noise", "custom-base-shape", "filter">;
+    using MaskKind   = rfl::Literal<"biome", "base-noise", "custom-base-shape", "filter", "filter-guide">;
     using StrokeMode = rfl::Literal<"paint", "erase", "paint-negative">;
 
     struct Preview {
@@ -107,8 +107,10 @@ namespace tf3d::api::biomes::masks
 
     struct MaskTarget {
         FIELD(BiomeId, "Biome that owns the mask.", Text);
-        FIELD(MaskKind, "Which kind of mask to use.", masks::MaskKind);
-        FIELD(FilterId, "Filter that owns the mask. Only for the filter kind.", std::optional<Text>);
+        FIELD(MaskKind, "Which kind of mask to use. A filter mask limits where the result shows; a filter-guide "
+                        "mask steers the filter while it runs, and only some filters have one.",
+              masks::MaskKind);
+        FIELD(FilterId, "Filter that owns the mask. Only for the filter and filter-guide kinds.", std::optional<Text>);
         FIELD(MaskIndex, "Layer to use, starting at 0. Only for the custom-base-shape kind.", std::optional<Range<0, 31>>);
     };
 

@@ -33,6 +33,9 @@ namespace tf3d::api::biomes::filters
         Merge MergeMode;
         Json Parameters;
         OperationLink Mask;
+        std::optional<bool> UseGuide;
+        std::optional<bool> InvertGuide;
+        std::optional<OperationLink> Guide;
         OperationLink Schema;
     };
 
@@ -45,6 +48,8 @@ namespace tf3d::api::biomes::filters
         std::optional<bool> Enabled;
         std::optional<bool> UseMask;
         std::optional<bool> InvertMask;
+        std::optional<bool> UseGuide;
+        std::optional<bool> InvertGuide;
         std::optional<Range<0.0, 1.0>> Strength;
         std::optional<Merge> MergeMode;
         FIELD(Parameters,

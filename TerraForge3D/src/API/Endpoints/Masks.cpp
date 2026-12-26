@@ -119,7 +119,7 @@ namespace tf3d::api::biomes::masks
     static std::optional<ApiFailure> CheckTarget(const MaskTarget &target)
     {
         const std::string kind  = target.MaskKind->name();
-        const bool usesFilter   = kind == "filter";
+        const bool usesFilter   = kind == "filter" || kind == "filter-guide";
         const bool usesIndex    = kind == "custom-base-shape";
         const bool hasFilterId  = target.FilterId.value().has_value();
         const bool hasMaskIndex = target.MaskIndex.value().has_value();
@@ -170,13 +170,14 @@ namespace tf3d::api::biomes::masks
                 };
                 break;
             }
-            case MaskKind::value_of<"filter">(): {
+            case MaskKind::value_of<"filter">():
+            case MaskKind::value_of<"filter-guide">(): {
                 const std::string &filterId = target.FilterId.value()->value();
                 const auto filter           = biome->FindFilter(filterId);
                 if (filter == nullptr) {
                     return filters::FilterNotFound(filterId);
                 }
-                layer   = filter->GetMaskLayer();
+                layer   = target.MaskKind->name() == "filter-guide" ? filter->GetGuideLayer() : filter->GetMaskLayer();
                 publish = [biome, filterId] { return biome->PublishFilterMaskState(filterId); };
                 break;
             }
