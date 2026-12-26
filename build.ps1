@@ -34,7 +34,7 @@ Commands:
   setup       Initialize and update all Git submodules.
   configure   Generate the selected CMake build tree.
   build       Configure when needed, then build terraforge3d.
-  format      Run clang-format on TerraForge3D-owned C/C++ and JSON files.
+  format      Run clang-format on TerraForge3D-owned C/C++, JSON and Shader files.
   run         Build when needed, then run terraforge3d.
   clean       Remove generated build/CMake files; use --all for every build tree.
   all         Run setup, configure, and build.
@@ -435,6 +435,7 @@ function Get-FormatFiles {
         "--glob", "*.hxx",
         "--glob", "*.inl",
         "--glob", "*.json",
+        "--glob", "*.glsl",
         "--glob", "!vendor/**",
         "--glob", "!**/vendor/**",
         "--glob", "!build/**",
@@ -474,11 +475,11 @@ function Invoke-Format {
 
     $Files = @(Get-FormatFiles)
     if ($Files.Count -eq 0) {
-        Write-Host "No project C/C++ or JSON files found to format."
+        Write-Host "No project C/C++, JSON or GLSL files found to format."
         return
     }
 
-    Write-Host "Formatting $($Files.Count) project C/C++ and JSON files with clang-format..."
+    Write-Host "Formatting $($Files.Count) project C/C++, JSON and GLSL files with clang-format..."
     $Arguments = @(
         "-i",
         "--style=file",
