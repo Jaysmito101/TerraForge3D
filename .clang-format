@@ -40,3 +40,17 @@ BinPackParameters: true
 BreakBeforeBraces: Linux
 PenaltyExcessCharacter: 50
 PenaltyBreakBeforeFirstCallParameter: 19
+
+---
+
+BasedOnStyle: Microsoft
+Language: Json
+
+IndentWidth: 2
+ColumnLimit: 120
+BreakArrays: false
+SpacesInContainerLiterals: false
+
+PenaltyExcessCharacter: 1
+PenaltyBreakAssignment: 1000
+PenaltyIndentedWhitespace: 100
