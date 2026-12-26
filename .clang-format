@@ -50,6 +50,8 @@ IndentWidth: 2
 ColumnLimit: 120
 BreakArrays: false
 SpacesInContainerLiterals: false
+AlignTrailingComments:
+  Kind: Never
 
 PenaltyExcessCharacter: 1
 PenaltyBreakAssignment: 1000
