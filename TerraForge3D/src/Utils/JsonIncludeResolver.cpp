@@ -135,7 +135,7 @@ namespace tf3d::utils
 
         std::stringstream contents;
         contents << file.rdbuf();
-        const nlohmann::json source = nlohmann::json::parse(contents.str(), nullptr, false);
+        const nlohmann::json source = nlohmann::json::parse(contents.str(), nullptr, false, true);
         if (source.is_discarded()) {
             SetError(error, *resolvedPath, "invalid JSON");
             return std::nullopt;

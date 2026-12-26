@@ -40,7 +40,7 @@ namespace tf3d::misc
     {
         nlohmann::json st;
         try {
-            st = nlohmann::json::parse(contents);
+            st = nlohmann::json::parse(contents, nullptr, true, true);
         } catch (std::exception &e) {
             TF3D_LOG_ERROR("Failed to parse style JSON: {}", e.what());
         }
