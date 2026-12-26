@@ -24,29 +24,33 @@ uniform float u_SplitBalance;
 
 #include "common/color.glsl"
 
-const int TF3D_TONEMAPPER_AGX = 0;
+const int TF3D_TONEMAPPER_AGX  = 0;
 const int TF3D_TONEMAPPER_ACES = 1;
 
 vec3 TF3D_SceneToDisplay(vec3 color)
 {
-	color = max(color, vec3(0.0)) * u_Exposure;
-	if (u_Temperature != 0.0 || u_Tint != 0.0) color = tf3d_white_balance(color, u_Temperature, u_Tint);
+    color = max(color, vec3(0.0)) * u_Exposure;
+    if (u_Temperature != 0.0 || u_Tint != 0.0)
+        color = tf3d_white_balance(color, u_Temperature, u_Tint);
 
-	if (u_ToneMapper == TF3D_TONEMAPPER_AGX) color = tf3d_tonemap_agx(color);
-	else if (u_ToneMapper == TF3D_TONEMAPPER_ACES) color = tf3d_tonemap_aces(color);
-	else color = tf3d_linear_to_display(min(color, vec3(1.0)));
+    if (u_ToneMapper == TF3D_TONEMAPPER_AGX)
+        color = tf3d_tonemap_agx(color);
+    else if (u_ToneMapper == TF3D_TONEMAPPER_ACES)
+        color = tf3d_tonemap_aces(color);
+    else
+        color = tf3d_linear_to_display(min(color, vec3(1.0)));
 
-	color = tf3d_levels(color, u_BlackPoint, u_WhitePoint, u_Midtones);
-	color = tf3d_shadows_highlights(color, u_Shadows, u_Highlights);
-	color = tf3d_lift_gamma_gain(color, u_Lift, u_Gamma, u_Gain);
+    color = tf3d_levels(color, u_BlackPoint, u_WhitePoint, u_Midtones);
+    color = tf3d_shadows_highlights(color, u_Shadows, u_Highlights);
+    color = tf3d_lift_gamma_gain(color, u_Lift, u_Gamma, u_Gain);
 
-	color = tf3d_shift_hue(color, u_HueShift);
-	color = tf3d_vibrance(color, u_Vibrance);
-	color = clamp(tf3d_saturate_color(color, u_Saturation), 0.0, 1.0);
-	color = tf3d_contrast(color, u_Contrast);
+    color = tf3d_shift_hue(color, u_HueShift);
+    color = tf3d_vibrance(color, u_Vibrance);
+    color = clamp(tf3d_saturate_color(color, u_Saturation), 0.0, 1.0);
+    color = tf3d_contrast(color, u_Contrast);
 
-	vec3 toned = tf3d_split_tone(color, u_ShadowTint, u_HighlightTint, u_SplitBalance);
-	return clamp(mix(color, toned, u_SplitStrength), 0.0, 1.0);
+    vec3 toned = tf3d_split_tone(color, u_ShadowTint, u_HighlightTint, u_SplitBalance);
+    return clamp(mix(color, toned, u_SplitStrength), 0.0, 1.0);
 }
 
 #endif

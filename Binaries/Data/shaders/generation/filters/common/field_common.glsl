@@ -7,11 +7,11 @@ uniform int u_Resolution;
 
 float sampleInput(ivec2 coordinate)
 {
-	coordinate = clamp(coordinate, ivec2(0), ivec2(u_Resolution - 1));
-	return texelFetch(InputData, coordinate, 0).r;
+    coordinate = clamp(coordinate, ivec2(0), ivec2(u_Resolution - 1));
+    return texelFetch(InputData, coordinate, 0).r;
 }
 
 void writeOutput(ivec2 coordinate, float value)
 {
-	imageStore(OutputData, coordinate, vec4(value, 0.0, 0.0, 0.0));
+    imageStore(OutputData, coordinate, vec4(value, 0.0, 0.0, 0.0));
 }

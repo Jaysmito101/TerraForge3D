@@ -18,19 +18,19 @@ const int SAMPLES = 12;
 
 void main()
 {
-	ivec2 size = imageSize(u_Output);
-	ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
-	if (any(greaterThanEqual(coordinate, size))) return;
+    ivec2 size       = imageSize(u_Output);
+    ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(coordinate, size)))
+        return;
 
-	vec2 uv = (vec2(coordinate) + 0.5) / vec2(size);
-	float visible = 0.0;
-	for (int index = 0; index < SAMPLES; ++index)
-	{
-		vec3 direction = TF3D_SunDiscDirection(u_ToSun, u_SunAngularRadius,
-			sqrt((float(index) + 0.5) / float(SAMPLES)), float(index) * TF3D_GOLDEN_ANGLE);
-		bool occluded = HeightfieldRayOccluded(u_HeightPyramid, uv, u_SeaLevel + 0.0005, direction,
-			vec2(u_TerrainWorldSize), 0.0005, u_PyramidLevels);
-		visible += occluded ? 0.0 : 1.0;
-	}
-	imageStore(u_Output, coordinate, vec4(visible / float(SAMPLES)));
+    vec2 uv       = (vec2(coordinate) + 0.5) / vec2(size);
+    float visible = 0.0;
+    for (int index = 0; index < SAMPLES; ++index) {
+        vec3 direction = TF3D_SunDiscDirection(u_ToSun, u_SunAngularRadius,
+                                               sqrt((float(index) + 0.5) / float(SAMPLES)), float(index) * TF3D_GOLDEN_ANGLE);
+        bool occluded  = HeightfieldRayOccluded(u_HeightPyramid, uv, u_SeaLevel + 0.0005, direction,
+                                                vec2(u_TerrainWorldSize), 0.0005, u_PyramidLevels);
+        visible += occluded ? 0.0 : 1.0;
+    }
+    imageStore(u_Output, coordinate, vec4(visible / float(SAMPLES)));
 }

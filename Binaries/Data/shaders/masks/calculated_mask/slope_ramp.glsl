@@ -1,4 +1,4 @@
 float evaluate(inout MaskContext context)
 {
-	return SlopeRampMask(SlopeDegrees(context.uv));
+    return SlopeRampMask(SlopeDegrees(context.uv));
 }

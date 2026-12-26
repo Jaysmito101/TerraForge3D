@@ -11,10 +11,10 @@ layout(binding = 0, rgba32f) uniform imageCube outputTexture;
 
 void main(void)
 {
-	vec3 v = tf3d_cube_direction(ivec3(gl_GlobalInvocationID), vec2(imageSize(outputTexture)));
-	float phi   = atan(v.z, v.x);
-	float theta = acos(v.y);
-	vec2 uv = vec2(phi / TF3D_TWO_PI + 0.5, theta / TF3D_PI);
-	vec4 color = textureLod(u_InputTexture, uv, 0.0);
+    vec3 v      = tf3d_cube_direction(ivec3(gl_GlobalInvocationID), vec2(imageSize(outputTexture)));
+    float phi   = atan(v.z, v.x);
+    float theta = acos(v.y);
+    vec2 uv     = vec2(phi / TF3D_TWO_PI + 0.5, theta / TF3D_PI);
+    vec4 color  = textureLod(u_InputTexture, uv, 0.0);
     imageStore(outputTexture, ivec3(gl_GlobalInvocationID), color);
 }

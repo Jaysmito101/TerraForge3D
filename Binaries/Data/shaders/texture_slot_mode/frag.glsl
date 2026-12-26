@@ -2,13 +2,13 @@
 
 out vec4 FragColor;
 
-
 in VertexData
 {
-  vec3 position;
-  vec3 normal;
-  vec2 texCoord;
-} fragmentInput;
+    vec3 position;
+    vec3 normal;
+    vec2 texCoord;
+}
+fragmentInput;
 
 layout(TF3D_FIELD_FORMAT, binding = 0) readonly uniform image2D data0;
 layout(TF3D_FIELD_FORMAT, binding = 1) readonly uniform image2D data1;
@@ -16,8 +16,6 @@ layout(TF3D_FIELD_FORMAT, binding = 2) readonly uniform image2D data2;
 layout(TF3D_FIELD_FORMAT, binding = 3) readonly uniform image2D data3;
 layout(TF3D_FIELD_FORMAT, binding = 4) readonly uniform image2D data4;
 layout(TF3D_FIELD_FORMAT, binding = 5) readonly uniform image2D data5;
-
-
 
 uniform int u_Resolution;
 uniform int u_SubTileSize;
@@ -28,28 +26,31 @@ uniform ivec2 u_TextureSlotDetailed[4];
 
 vec4 SampleTexture(ivec2 coordinate, int textureSlot)
 {
-	if(textureSlot == 0) return vec4(imageLoad(data0, coordinate).r);
-	else if(textureSlot == 1) return vec4(imageLoad(data1, coordinate).r);
-	else if(textureSlot == 2) return vec4(imageLoad(data2, coordinate).r);
-	else if(textureSlot == 3) return vec4(imageLoad(data3, coordinate).r);
-	else if(textureSlot == 4) return vec4(imageLoad(data4, coordinate).r);
-	else if(textureSlot == 5) return vec4(imageLoad(data5, coordinate).r);
-	else return vec4(0.0f);
+    if (textureSlot == 0)
+        return vec4(imageLoad(data0, coordinate).r);
+    else if (textureSlot == 1)
+        return vec4(imageLoad(data1, coordinate).r);
+    else if (textureSlot == 2)
+        return vec4(imageLoad(data2, coordinate).r);
+    else if (textureSlot == 3)
+        return vec4(imageLoad(data3, coordinate).r);
+    else if (textureSlot == 4)
+        return vec4(imageLoad(data4, coordinate).r);
+    else if (textureSlot == 5)
+        return vec4(imageLoad(data5, coordinate).r);
+    else
+        return vec4(0.0f);
 }
 
 void main()
 {
-	ivec2 coordinate = clamp(ivec2(fragmentInput.texCoord * u_Resolution), ivec2(0), ivec2(u_Resolution - 1));
-	FragColor = vec4(0.0f);
-	if(u_TextureSlotDetailedMode)
-	{
-	   for(int i =0; i < 4 ; i++)
-	   {
-	       FragColor[i] = SampleTexture(coordinate, u_TextureSlotDetailed[i].x)[u_TextureSlotDetailed[i].y];
-	   }
-	}
-	else
-	{
-		FragColor = SampleTexture(coordinate, u_TextureSlot);
-	}
+    ivec2 coordinate = clamp(ivec2(fragmentInput.texCoord * u_Resolution), ivec2(0), ivec2(u_Resolution - 1));
+    FragColor        = vec4(0.0f);
+    if (u_TextureSlotDetailedMode) {
+        for (int i = 0; i < 4; i++) {
+            FragColor[i] = SampleTexture(coordinate, u_TextureSlotDetailed[i].x)[u_TextureSlotDetailed[i].y];
+        }
+    } else {
+        FragColor = SampleTexture(coordinate, u_TextureSlot);
+    }
 }

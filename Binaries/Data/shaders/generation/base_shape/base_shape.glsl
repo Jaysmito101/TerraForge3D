@@ -14,16 +14,16 @@ uniform sampler2D u_SeedTexture;
 
 void main()
 {
-	uvec2 invocation = gl_GlobalInvocationID.xy;
-	if (invocation.x >= uint(u_Resolution) || invocation.y >= uint(u_Resolution))
-		return;
+    uvec2 invocation = gl_GlobalInvocationID.xy;
+    if (invocation.x >= uint(u_Resolution) || invocation.y >= uint(u_Resolution))
+        return;
 
-	ivec2 pixelCoord = ivec2(invocation);
-	vec2 uv = (vec2(invocation) + vec2(0.5f)) / float(u_Resolution);
-	vec3 seed = vec3(uv * 2.0 - vec2(1.0), 0.0);
-	if (u_UseSeedTexture) {
-		seed = texture(u_SeedTexture, uv).rgb;
-	}
+    ivec2 pixelCoord = ivec2(invocation);
+    vec2 uv          = (vec2(invocation) + vec2(0.5f)) / float(u_Resolution);
+    vec3 seed        = vec3(uv * 2.0 - vec2(1.0), 0.0);
+    if (u_UseSeedTexture) {
+        seed = texture(u_SeedTexture, uv).rgb;
+    }
 
-	imageStore(DataTexture, pixelCoord, vec4(evaluateBaseShape(uv, seed), 0.0, 0.0, 0.0));
+    imageStore(DataTexture, pixelCoord, vec4(evaluateBaseShape(uv, seed), 0.0, 0.0, 0.0));
 }

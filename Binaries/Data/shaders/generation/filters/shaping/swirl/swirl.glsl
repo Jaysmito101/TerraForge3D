@@ -11,18 +11,19 @@ uniform float u_Falloff;
 
 void main()
 {
-	ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
-	if (coordinate.x >= u_Resolution || coordinate.y >= u_Resolution) return;
+    ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
+    if (coordinate.x >= u_Resolution || coordinate.y >= u_Resolution)
+        return;
 
-	vec2 uv = (vec2(coordinate) + vec2(0.5f)) / float(u_Resolution);
-	vec2 centered = uv - u_Center;
-	float radius = max(u_Radius, 0.000001f);
-	float distanceToCenter = length(centered);
-	float radialInfluence = 1.0f - smoothstep(0.0f, radius, distanceToCenter);
-	radialInfluence = pow(clamp(radialInfluence, 0.0f, 1.0f), max(u_Falloff, 0.0001f));
+    vec2 uv                = (vec2(coordinate) + vec2(0.5f)) / float(u_Resolution);
+    vec2 centered          = uv - u_Center;
+    float radius           = max(u_Radius, 0.000001f);
+    float distanceToCenter = length(centered);
+    float radialInfluence  = 1.0f - smoothstep(0.0f, radius, distanceToCenter);
+    radialInfluence        = pow(clamp(radialInfluence, 0.0f, 1.0f), max(u_Falloff, 0.0001f));
 
-	float angle = u_Turns * TF3D_TWO_PI * radialInfluence;
-	vec2 sourceUv = u_Center + tf3d_rotation(-angle) * centered;
-	vec2 sourceCoordinate = sourceUv * float(u_Resolution) - vec2(0.5f);
-	writeOutput(coordinate, tf3dSampleFieldBilinear(sourceCoordinate));
+    float angle           = u_Turns * TF3D_TWO_PI * radialInfluence;
+    vec2 sourceUv         = u_Center + tf3d_rotation(-angle) * centered;
+    vec2 sourceCoordinate = sourceUv * float(u_Resolution) - vec2(0.5f);
+    writeOutput(coordinate, tf3dSampleFieldBilinear(sourceCoordinate));
 }

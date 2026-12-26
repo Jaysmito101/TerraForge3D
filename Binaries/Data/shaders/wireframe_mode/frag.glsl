@@ -2,13 +2,13 @@
 
 out vec4 FragColor;
 
-
 in VertexData
 {
-  vec3 position;
-  vec3 normal;
-  vec2 texCoord;
-} fragmentInput;
+    vec3 position;
+    vec3 normal;
+    vec2 texCoord;
+}
+fragmentInput;
 
 uniform int u_Resolution;
 uniform int u_SubTileSize;
@@ -18,5 +18,5 @@ uniform vec3 u_CameraPosition;
 
 void main()
 {
-	FragColor = vec4(1.0f);
+    FragColor = vec4(1.0f);
 }

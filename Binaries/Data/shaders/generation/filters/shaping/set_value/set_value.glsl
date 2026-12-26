@@ -9,11 +9,14 @@ uniform int u_ValueMode;
 
 void main()
 {
-	ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
-	if (coordinate.x >= u_Resolution || coordinate.y >= u_Resolution) return;
+    ivec2 coordinate = ivec2(gl_GlobalInvocationID.xy);
+    if (coordinate.x >= u_Resolution || coordinate.y >= u_Resolution)
+        return;
 
-	float value = u_Value;
-	if (u_ValueMode == 1) value = tf3dFieldDenormalize(u_Value);
-	else if (u_ValueMode == 2) value = tf3dFieldRequestedPercentile();
-	writeOutput(coordinate, value);
+    float value = u_Value;
+    if (u_ValueMode == 1)
+        value = tf3dFieldDenormalize(u_Value);
+    else if (u_ValueMode == 2)
+        value = tf3dFieldRequestedPercentile();
+    writeOutput(coordinate, value);
 }

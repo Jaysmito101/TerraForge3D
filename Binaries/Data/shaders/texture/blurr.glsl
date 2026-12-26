@@ -6,6 +6,6 @@ uniform float u_Radius;
 
 void main(void)
 {
-	uvec2 offsetv2 = gl_GlobalInvocationID.xy;
-	// TODO
+    uvec2 offsetv2 = gl_GlobalInvocationID.xy;
+    // TODO
 }

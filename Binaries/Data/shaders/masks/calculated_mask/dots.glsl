@@ -1,4 +1,4 @@
 float evaluate(inout MaskContext context)
 {
-	return DotMask(context.uv);
+    return DotMask(context.uv);
 }
