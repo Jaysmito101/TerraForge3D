@@ -53,6 +53,11 @@ namespace tf3d::generators
             return m_Runtime.statistics.requestedPercentileParameter;
         }
 
+        inline const std::string &GetGuide() const
+        {
+            return m_Runtime.program.guide;
+        }
+
         inline const std::string &GetID() const
         {
             return m_ID;

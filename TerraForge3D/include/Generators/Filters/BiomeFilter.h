@@ -25,6 +25,9 @@ namespace tf3d::generators
             BiomeFilterMergeMode mergeMode = BiomeFilterMergeMode::Blend;
             inspector::CustomInspectorSnapshot values;
             MaskLayer::State mask;
+            bool useGuide    = false;
+            bool invertGuide = false;
+            MaskLayer::State guide{BaseMaskGenerator::State{}, MaskTool::State{}};
 
             State(bool enabledState,
                   bool useMaskState,
@@ -51,9 +54,9 @@ namespace tf3d::generators
 
         bool ShowSettings();
         void Resize(int size);
-        bool UpdateGeneratedMask(const State &state,
-                                 const GenerationContext *context,
-                                 GeneratorData *sourceData);
+        void UpdateGeneratedMasks(const State &state,
+                                  const GenerationContext *context,
+                                  GeneratorData *sourceData);
         bool Load(SerializerNode data);
         SerializerNode Save() const;
         nlohmann::json GetParameterSchema() const
@@ -115,9 +118,18 @@ namespace tf3d::generators
         {
             return m_MaskLayer.get();
         }
+        inline GeneratorTexture *GetGuideTexture() const
+        {
+            return m_GuideLayer != nullptr ? m_GuideLayer->GetTexture() : nullptr;
+        }
+        MaskLayer *GetGuideLayer() const
+        {
+            return m_GuideLayer.get();
+        }
         void PublishMaskState();
 
     private:
+        bool ShowMasks();
         State CaptureState() const;
         void PublishState();
 
@@ -128,6 +140,7 @@ namespace tf3d::generators
         bool m_InspectorReady = false;
 
         std::shared_ptr<MaskLayer> m_MaskLayer;
+        std::shared_ptr<MaskLayer> m_GuideLayer;
         State m_UIState;
         base::GeneratorState<State> m_State;
     };
