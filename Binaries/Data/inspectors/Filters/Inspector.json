@@ -59,6 +59,12 @@
       "$include": "./Shaping/Smoothen.json"
     },
     {
+      "$include": "./Erosion/DebrisFlow.json"
+    },
+    {
+      "$include": "./Erosion/CoastalAbrasion.json"
+    },
+    {
       "$include": "./Shaping/Swirl.json"
     }
   ]
