@@ -20,7 +20,7 @@
       "$include": "./Denoise/LaplacianSmooth.json"
     },
     {
-      "$include": "./Denoise/Median.json"
+      "$include": "./Denoise/MedianFilter.json"
     },
     {
       "$include": "./Shaping/Clip.json"
