@@ -64,8 +64,8 @@ void main()
         vec2 bed = texelFetch(u_Bed, p, 0).rg;
         height += (bed.r - bed.g) * metresToHeight;
     } else {
-        vec2 uv  = (vec2(p) + 0.5f) / float(u_TerrainResolution);
-        vec2 bed = smoothBed(uv);
+        vec2 uv      = (vec2(p) + 0.5f) / float(u_TerrainResolution);
+        vec2 bed     = smoothBed(uv);
         float detail = height - (tf3dFieldMinimum() + bed.g * metresToHeight);
         height += (bed.r - bed.g) * metresToHeight - (1.0f - survivingDetail(uv)) * detail;
     }
