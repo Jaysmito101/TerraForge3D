@@ -1,0 +1,109 @@
+{
+  "ID": "debris_flow",
+  "Name": "Debris Flows",
+  "Category": "Erosion",
+  "Description": "Releases landslides on weak hillsides during storms. The debris runs downslope and settles as lobes on gentle ground.",
+  "Runtime": {
+    "Defaults": {
+      "MergeMode": "Blend"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
+    "Resolution": "Grid.Detail",
+    "Uniforms": {
+      "u_Relief": "Grid.Relief",
+      "u_StormStrength": "Erosion.StormStrength",
+      "u_SoilDepth": "Erosion.SoilDepth",
+      "u_Seed": "Erosion.Seed"
+    },
+    "Guide": "Landslide starts",
+    "Fields": {
+      "Source": "R16F", // slide starts from the guide mask
+      "Bed": "RG32F", // height now and before erosion
+      "Layer": "R32F", // moving debris
+      "Weakness": "R16F" // ground strength
+    },
+    "Steps": [
+      {
+        "Shader": "generation/filters/erosion/common/initialize",
+        "Reads": ["Input"],
+        "Writes": ["Bed"]
+      },
+      {
+        "Shader": "generation/filters/erosion/common/guide",
+        "Reads": ["Guide"],
+        "Writes": ["Source"]
+      },
+      {
+        "Shader": "generation/filters/erosion/debris/weakness",
+        "Writes": ["Weakness"]
+      },
+      {
+        "Repeat": "Erosion.Iterations",
+        "Steps": [
+          {
+            "Shader": "generation/filters/erosion/debris/slide",
+            "Reads": ["Bed", "Layer", "Weakness", "Source"],
+            "Writes": ["Bed", "Layer"]
+          }
+        ]
+      },
+      {
+        "Shader": "generation/filters/erosion/common/resolve",
+        "Reads": ["Input", "Bed"],
+        "Writes": ["Output"]
+      }
+    ]
+  },
+  "Inspector": {
+    "ShowResetButton": true,
+    "Sections": [
+      {
+        "Name": "Erosion",
+        "Label": "Debris",
+        "Collapsible": true,
+        "DefaultOpen": true,
+        "Params": [
+          {
+            "Name": "Iterations",
+            "Type": "Int",
+            "Default": 80,
+            "Widget": "Slider",
+            "Constraints": [1, 120, 0, 0],
+            "Description": "Number of flow steps. Storms rise and fade over 120 steps."
+          },
+          {
+            "Name": "StormStrength",
+            "Label": "Storm strength",
+            "Type": "Float",
+            "Default": 1.0,
+            "Widget": "Slider",
+            "Constraints": [0.0, 2.0, 0.0, 0.0],
+            "Description": "How much storms lower the slope at which hillsides fail."
+          },
+          {
+            "Name": "SoilDepth",
+            "Label": "Soil depth",
+            "Type": "Float",
+            "Default": 0.105,
+            "Widget": "Slider",
+            "Constraints": [0.0, 0.5, 0.0, 0.0],
+            "Description": "Depth of material that can turn into debris, in metres."
+          },
+          {
+            "Name": "Seed",
+            "Type": "Int",
+            "Default": 17,
+            "Widget": "Seed",
+            "Description": "Seed of the soil weakness and flow pattern."
+          }
+        ]
+      },
+      {
+        "$include": "./Common/Grid.json"
+      }
+    ]
+  }
+}
