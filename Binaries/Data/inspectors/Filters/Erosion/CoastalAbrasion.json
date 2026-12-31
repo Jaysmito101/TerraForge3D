@@ -1,0 +1,110 @@
+{
+  "ID": "coastal_abrasion",
+  "Name": "Coastal Abrasion",
+  "Category": "Erosion",
+  "Description": "Cuts wave platforms and sea cliffs at the waterline. Only ground connected to the terrain border through low land is exposed to waves.",
+  "Runtime": {
+    "Defaults": {
+      "MergeMode": "Blend"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
+    "Resolution": "Grid.Detail",
+    "Uniforms": {
+      "u_Relief": "Grid.Relief",
+      "u_SeaLevel": "Erosion.SeaLevel",
+      "u_WaveStrength": "Erosion.WaveStrength"
+    },
+    "Fields": {
+      "Bed": "RG32F", // height now and before erosion
+      "Group": "R32UI" // zero is open sea
+    },
+    "Steps": [
+      {
+        "Shader": "generation/filters/erosion/common/initialize",
+        "Reads": ["Input"],
+        "Writes": ["Bed"]
+      },
+      {
+        "Repeat": "Erosion.Iterations",
+        "Steps": [
+          {
+            // coast shifts slowly so refresh rarely
+            "Interval": 24,
+            "Steps": [
+              {
+                "Shader": "generation/filters/erosion/coast/number",
+                "Reads": ["Bed"],
+                "Writes": ["Group"]
+              },
+              {
+                "Shader": "generation/filters/erosion/coast/join",
+                "Reads": ["Bed"],
+                "Updates": ["Group"],
+                "Cost": 4
+              },
+              {
+                "Shader": "generation/filters/erosion/coast/lookup",
+                "Updates": ["Group"]
+              }
+            ]
+          },
+          {
+            "Shader": "generation/filters/erosion/coast/abrade",
+            "Reads": ["Bed", "Group"],
+            "Writes": ["Bed"]
+          }
+        ]
+      },
+      {
+        "Shader": "generation/filters/erosion/common/resolve",
+        "Reads": ["Input", "Bed"],
+        "Writes": ["Output"]
+      }
+    ]
+  },
+  "Inspector": {
+    "ShowResetButton": true,
+    "Sections": [
+      {
+        "Name": "Erosion",
+        "Label": "Coast",
+        "Collapsible": true,
+        "DefaultOpen": true,
+        "Params": [
+          {
+            "Name": "Iterations",
+            "Type": "Int",
+            "Default": 100,
+            "Widget": "Slider",
+            "Constraints": [1, 500, 0, 0],
+            "Description": "Number of abrasion steps. More steps move the cliffs farther inland."
+          },
+          {
+            "Name": "SeaLevel",
+            "Label": "Sea level",
+            "Type": "Float",
+            "Default": 0.265,
+            "Widget": "Slider",
+            "Constraints": [0.0, 1.0, 0.0, 0.0],
+            "Description": "Waterline as a fraction of the terrain height range."
+          },
+          {
+            "Name": "WaveStrength",
+            "Label": "Wave strength",
+            "Type": "Float",
+            "Default": 1.0,
+            "Widget": "Slider",
+            "Constraints": [0.0, 4.0, 0.0, 0.0],
+            "Description": "Speed at which waves remove rock."
+          }
+        ]
+      },
+      {
+        "$include": "./Common/Grid.json"
+      }
+    ]
+  }
+}
