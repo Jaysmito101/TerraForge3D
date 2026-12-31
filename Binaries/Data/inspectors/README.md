@@ -256,6 +256,18 @@ and an included array used as an array item is flattened. Missing files,
 invalid JSON, and cycles are errors. Resolve includes before relying on
 `Sections`, `Params`, or `WidgetOrder` structure.
 
+## Comments
+
+Every JSON file here and the themes in `styles/` accept `//` and `/* */` comments.
+The parser drops them, so text for the user belongs in `Description`.
+Trailing commas are still errors.
+
+The formatter can move a comment to a neighboring entry. These places are safe:
+
+- the first line inside `{`, for a note on the whole step;
+- above an entry, with a blank line before the comment;
+- at the end of a line in a list of plain values, such as `Fields`.
+
 ## Filter metadata and execution
 
 Filters are data-defined GPU operations. The filter catalog registers their
