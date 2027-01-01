@@ -1,0 +1,92 @@
+{
+  "ID": "rock_terraces",
+  "Name": "Rock Terraces",
+  "Category": "Erosion",
+  "Description": "Wears the terrain down to nearly flat ledges with a continuous riser between them.",
+  "Runtime": {
+    "Defaults": {
+      "MergeMode": "Blend"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
+    "Steps": [
+      {
+        "Shader": "generation/filters/erosion/sculpt/terraces",
+        "Uniforms": {
+          "u_Iterations": "Erosion.Iterations",
+          "u_Relief": "Erosion.Relief",
+          "u_LayerSpacing": "Erosion.LayerSpacing",
+          "u_LayerWarp": "Erosion.LayerWarp",
+          "u_RiserWidth": "Erosion.RiserWidth",
+          "u_Seed": "Erosion.Seed"
+        }
+      }
+    ]
+  },
+  "Inspector": {
+    "ShowResetButton": true,
+    "Sections": [
+      {
+        "Name": "Erosion",
+        "Label": "Terraces",
+        "Collapsible": true,
+        "DefaultOpen": true,
+        "Params": [
+          {
+            "Name": "Iterations",
+            "Type": "Int",
+            "Default": 64,
+            "Widget": "Slider",
+            "Constraints": [1, 100, 0, 0],
+            "Description": "Erosion progress. Each iteration closes 4% of the remaining distance to the finished profile. All iterations are evaluated at once, so the count does not affect speed."
+          },
+          {
+            "Name": "LayerSpacing",
+            "Label": "Layer spacing",
+            "Type": "Float",
+            "Default": 0.095,
+            "Widget": "Slider",
+            "Constraints": [0.02, 0.5, 0.0, 0.0],
+            "Description": "Height of each rock layer, in metres."
+          },
+          {
+            "Name": "LayerWarp",
+            "Label": "Layer warp",
+            "Type": "Float",
+            "Default": 0.16,
+            "Widget": "Slider",
+            "Constraints": [0.0, 2.0, 0.0, 0.0],
+            "Description": "Bends the layers so that ledges do not follow exact contour lines."
+          },
+          {
+            "Name": "RiserWidth",
+            "Label": "Riser width",
+            "Type": "Float",
+            "Default": 0.28,
+            "Widget": "Slider",
+            "Constraints": [0.05, 1.0, 0.0, 0.0],
+            "Description": "Fraction of each layer taken up by the riser. Lower values make steeper steps."
+          },
+          {
+            "Name": "Seed",
+            "Type": "Int",
+            "Default": 17,
+            "Widget": "Seed",
+            "Description": "Seed of the layer warp."
+          },
+          {
+            "Name": "Relief",
+            "Label": "Terrain relief",
+            "Type": "Float",
+            "Default": 1.8,
+            "Widget": "Slider",
+            "Constraints": [0.3, 4.0, 0.0, 0.0],
+            "Description": "Height of the terrain in metres on a 9.5 m wide model patch. Higher values make every slope steeper to the erosion model; the terrain keeps its own height range."
+          }
+        ]
+      }
+    ]
+  }
+}
