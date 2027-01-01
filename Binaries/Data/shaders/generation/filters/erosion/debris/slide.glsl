@@ -37,7 +37,7 @@ void main()
             float drop  = here.r - elevation(q);
             float slope = abs(drop) / (length(vec2(x, y)) * float(stride) * cellSize());
             float donor = drop > 0.0f ? layer : texelFetch(u_Layer, q, 0).r;
-            float flux = min(0.11f * donor * smoothstep(0.065f, 0.39f, slope), 0.10f * min(donor, abs(drop)));
+            float flux  = min(0.11f * donor * smoothstep(0.065f, 0.39f, slope), 0.10f * min(donor, abs(drop)));
             if (drop > 0.0f) {
                 outflow += flux;
                 steepest = max(steepest, slope);
