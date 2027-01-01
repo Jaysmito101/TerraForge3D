@@ -1,0 +1,82 @@
+{
+  "ID": "fluted_ridges",
+  "Name": "Fluted Ridges",
+  "Category": "Erosion",
+  "Description": "Carves grooves that follow the fall line of exposed slopes.",
+  "Runtime": {
+    "Defaults": {
+      "MergeMode": "Blend"
+    },
+    "Statistics": {
+      "NeedsMinMax": true,
+      "NeedsHistogram": false
+    },
+    "Steps": [
+      {
+        "Shader": "generation/filters/erosion/sculpt/flutes",
+        "Uniforms": {
+          "u_Iterations": "Erosion.Iterations",
+          "u_Relief": "Erosion.Relief",
+          "u_GrooveSpacing": "Erosion.GrooveSpacing",
+          "u_GrooveDepth": "Erosion.GrooveDepth",
+          "u_Seed": "Erosion.Seed"
+        }
+      }
+    ]
+  },
+  "Inspector": {
+    "ShowResetButton": true,
+    "Sections": [
+      {
+        "Name": "Erosion",
+        "Label": "Flutes",
+        "Collapsible": true,
+        "DefaultOpen": true,
+        "Params": [
+          {
+            "Name": "Iterations",
+            "Type": "Int",
+            "Default": 64,
+            "Widget": "Slider",
+            "Constraints": [1, 100, 0, 0],
+            "Description": "Erosion progress. Each iteration closes 4% of the remaining distance to the finished profile. All iterations are evaluated at once, so the count does not affect speed."
+          },
+          {
+            "Name": "GrooveSpacing",
+            "Label": "Groove spacing",
+            "Type": "Float",
+            "Default": 1.0,
+            "Widget": "Slider",
+            "Constraints": [0.25, 4.0, 0.0, 0.0],
+            "Description": "Distance between grooves."
+          },
+          {
+            "Name": "GrooveDepth",
+            "Label": "Groove depth",
+            "Type": "Float",
+            "Default": 0.052,
+            "Widget": "Slider",
+            "Constraints": [0.0, 0.3, 0.0, 0.0],
+            "Description": "Depth of the finished grooves, in metres."
+          },
+          {
+            "Name": "Seed",
+            "Type": "Int",
+            "Default": 17,
+            "Widget": "Seed",
+            "Description": "Seed of the groove pattern."
+          },
+          {
+            "Name": "Relief",
+            "Label": "Terrain relief",
+            "Type": "Float",
+            "Default": 1.8,
+            "Widget": "Slider",
+            "Constraints": [0.3, 4.0, 0.0, 0.0],
+            "Description": "Height of the terrain in metres on a 9.5 m wide model patch. Higher values make every slope steeper to the erosion model; the terrain keeps its own height range."
+          }
+        ]
+      }
+    ]
+  }
+}

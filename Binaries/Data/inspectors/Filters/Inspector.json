@@ -65,6 +65,9 @@
       "$include": "./Erosion/CoastalAbrasion.json"
     },
     {
+      "$include": "./Erosion/FlutedRidges.json"
+    },
+    {
       "$include": "./Shaping/Swirl.json"
     }
   ]
